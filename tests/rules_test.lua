@@ -51,10 +51,6 @@ function band() return 0 end
 function stat() return 0 end
 function poke() end
 function cls() end
-function cartdata() end
-local cartmem = {}
-function dget(i) return cartmem[i] or 0 end
-function dset(i, v) cartmem[i] = v end
 local say = print
 function print() end
 function spr() end
@@ -210,15 +206,13 @@ local function ace_damage()
   eq(anims[1].b, 11, "bar to 11")
 end
 
-local function scoring()
+local function endings()
   new_game(nil, {card(suit_h, 7, 1)})
   eq(g.must_clear, true, "last card")
   eq(can_act_avoid(), false, "cannot avoid the end")
   act_take(1)
   eq(g.phase, "win", "potion clears")
   eq(g.last.healed, 0, "already full")
-  eq(g.bonus, 7, "full rank, not the heal")
-  eq(g.score, 27, "20+7")
   anims = {}
   anim_from(g.last)
   eq(#anims, 0, "zero heal does not float")
@@ -228,8 +222,7 @@ local function scoring()
   act_take(1)
   eq(g.hp, 20, "topped off")
   eq(g.last.healed, 4, "only 4 healed")
-  eq(g.bonus, 8, "bonus is the whole potion")
-  eq(g.score, 28, "20+8")
+  eq(g.phase, "win", "full heal clears")
   anims = {}
   anim_from(g.last)
   eq(anims[1].k, "pip", "heal step")
@@ -243,8 +236,6 @@ local function scoring()
   act_take(2)
   eq(g.last.wasted, true, "second potion wasted")
   eq(g.phase, "win", "wasted potion ends the run")
-  eq(g.bonus, 9, "wasted potion still counts")
-  eq(g.score, 29, "20+9")
 
   new_game(nil, {
     card(suit_s, 14, 1),
@@ -260,10 +251,7 @@ local function scoring()
   act_fight(false)
   eq(g.phase, "dead", "overkill dies")
   eq(g.hp, -11, "3-14")
-  eq(g.penalty, 22, "9+13 only")
-  eq(g.penalty_n, 2, "two dungeon monsters")
-  eq(g.score, -33, "-11-22")
-  eq(room_count(), 3, "room not scored")
+  eq(room_count(), 3, "room stays")
 
   new_game(nil, {
     card(suit_d, 2, 1),
@@ -279,9 +267,7 @@ local function scoring()
   act_fight(true)
   eq(g.phase, "dead", "weapon kill can be fatal")
   eq(g.hp, -9, "3-(14-2)")
-  eq(g.penalty, 22, "killer is on the weapon, not in the penalty")
   eq(g.weapon.slain[1].rank, 14, "ace stacked")
-  eq(g.score, -31, "-9-22")
 
   new_game(nil, {
     card(suit_s, 14, 1),
@@ -293,9 +279,9 @@ local function scoring()
   eq(act_forfeit(), true, "forfeit")
   eq(g.phase, "dead", "forfeit ends")
   eq(g.hp, 20, "forfeit keeps hp")
-  eq(g.penalty, 12, "only the face-down 12")
-  eq(g.score, 8, "20-12")
   eq(g.last.kind, "forfeit", "forfeit event")
+  eq(#g.dungeon, 1, "face-down card stays")
+  eq(room_count(), 4, "face-up room stays")
 
   new_game(nil, {
     card(suit_s, 9, 1),
@@ -310,8 +296,6 @@ local function scoring()
   eq(g.phase, "dead", "fight forfeit dies")
   eq(g.pending, nil, "no longer aiming")
   eq(g.room[1].rank, 9, "aimed monster stays")
-  eq(g.penalty, 8, "room monster not scored")
-  eq(g.score, 12, "20-8")
 end
 
 local function avoid_and_input()
@@ -425,52 +409,14 @@ local function fuzz()
       if room_count() ~= 0 or #g.dungeon ~= 0 then
         error(tag .. " win leftover")
       end
-      local expect = g.hp
-      if g.hp == 20 and g.last_card and card_kind(g.last_card) == "potion" then
-        expect = g.hp + g.last_card.rank
-      end
-      eq(g.score, expect, tag .. " win score")
     elseif g.phase == "dead" then
       deads = deads + 1
-      local _, v = remaining_monsters()
-      eq(g.penalty, v, tag .. " penalty")
-      eq(g.score, g.hp - g.penalty, tag .. " dead score")
     else
       error(tag .. " phase " .. tostring(g.phase))
     end
   end
   say("fuzz games=300 wins=" .. wins .. " deads=" .. deads)
   eq(wins + deads, 300, "every game ended")
-end
-
-local function best_score_cases()
-  cartmem = {}
-  best = nil
-  eq(consider_best(nil, 4), 4, "first score")
-  eq(consider_best(4, 2), 4, "worse stays")
-  eq(consider_best(4, 9), 9, "better replaces")
-  eq(consider_best(-3, -1), -1, "less negative wins")
-  eq(consider_best(0, -1), 0, "zero beats a loss")
-  note_best(-5)
-  eq(best, -5, "stores a loss")
-  eq(dget(0), 1, "flag set")
-  eq(dget(1), -5, "value stored")
-  note_best(-8)
-  eq(best, -5, "worse loss ignored")
-  note_best(0)
-  eq(best, 0, "zero replaces a loss")
-  eq(dget(1), 0, "zero is stored")
-  best = nil
-  load_best()
-  eq(best, 0, "loads a zero")
-  note_best(12)
-  eq(best, 12, "win replaces")
-  best = nil
-  load_best()
-  eq(best, 12, "loads the saved best")
-  cartmem = {}
-  load_best()
-  eq(best, nil, "empty cart has no best")
 end
 
 local function deck_shape()
@@ -499,8 +445,7 @@ deck_shape()
 weapon_cases()
 equal_does_not_break()
 ace_damage()
-scoring()
+endings()
 avoid_and_input()
-best_score_cases()
 fuzz()
 say("ok")
