@@ -9,6 +9,7 @@
 -- scene          "title" | "howto" | "play" | "over". rules do not read this.
 -- best           best finished score, or nil. rules do not read this.
 -- g.hp           current health. max is g.max_hp (20). can drop below 0 on the killing blow.
+-- hp_show        displayed health. the draw layer eases it toward g.hp. rules do not read it.
 -- g.score        set when the run ends
 -- g.bonus        potion added to a winning score
 -- g.penalty      monster value subtracted from a losing score
@@ -445,6 +446,10 @@ dbg_btn=0
 dbg_was={}
 anims={}
 anim_t=0
+hp_show=20
+hp_step=0
+hp_sw=0
+hp_sw_d=0
 scene="play"
 scene_t=0
 page=1
@@ -512,6 +517,7 @@ function reset_run()
   dbg_btn=0
   anims={}
   anim_t=0
+  hp_snap()
   if #g.dealt>0 then
     anim_add({k="deal", cards=g.dealt, d=8+(#g.dealt-1)*3})
   end
@@ -585,6 +591,7 @@ function play_update()
     if tapped(5) then
       anims={}
       anim_t=0
+      hp_snap()
     else
       anim_t+=1
       if anim_t>anims[1].d then
@@ -776,6 +783,28 @@ function in_deal(slot)
   return false
 end
 
+function hp_snap()
+  hp_show=g.hp
+  hp_step=0
+  hp_sw=0
+  hp_sw_d=0
+end
+
+function hp_toward()
+  if hp_show==g.hp then
+    hp_step=0
+    return
+  end
+  hp_step+=1
+  if hp_step<2 then return end
+  hp_step=0
+  if hp_show<g.hp then
+    hp_show+=1
+  else
+    hp_show-=1
+  end
+end
+
 function hp_preview()
   if g.phase=="fight" then
     local p=preview_fight(dbg_pick==1)
@@ -789,18 +818,33 @@ function hp_preview()
   return p.healed
 end
 
-function draw_hp()
-  local v=g.hp
-  local s=anims[1]
-  if s and s.a~=nil then
-    local t=anim_t/s.d
-    if t>1 then t=1 end
-    v=s.a+(s.b-s.a)*t
+function hp_swept(d, v)
+  if d~=hp_sw_d then
+    hp_sw_d=d
+    hp_sw=0
   end
-  local d=hp_preview()
-  local dim=false
-  if d~=0 then
-    dim=flr(time()*30/8)%2==0
+  local n=d
+  if d<0 then n=min(-d, max(v, 0)) end
+  if n<=0 then return 0 end
+  local t=hp_sw
+  hp_sw+=1
+  if hp_sw>=n*3+20 then hp_sw=0 end
+  local swept=flr(t/3)
+  if swept>n then swept=n end
+  return swept
+end
+
+function draw_hp()
+  hp_toward()
+  local v=hp_show
+  local d=0
+  if v==g.hp then d=hp_preview() end
+  local swept=0
+  if d==0 then
+    hp_sw=0
+    hp_sw_d=0
+  else
+    swept=hp_swept(d, v)
   end
   local lethal=d<0 and -d>=v and v>0
   for i=0,19 do
@@ -811,14 +855,11 @@ function draw_hp()
     elseif f>0 then
       col=9
     end
-    if d<0 and f>0 and i>=v+d then
-      if dim then
-        col=0
-      elseif lethal then
-        col=10
-      end
-    elseif d>0 and i>=v and i<v+d then
-      if not dim then col=11 end
+    if d<0 and swept>0 and f>0 and i>=v-swept then
+      col=0
+      if lethal then col=10 end
+    elseif d>0 and i>=v and i<v+swept then
+      col=11
     end
     rectfill(2+i*4, 2, 4+i*4, 7, col)
   end
