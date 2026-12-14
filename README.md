@@ -10,10 +10,10 @@ The dungeon is 44 cards. Hearts and diamonds are 2–10. Clubs and spades are 2 
 
 - **Monsters** are spades and clubs. The rank is the damage.
 - **Potions** are hearts. One potion in a room heals its rank, up to 20. A second potion in that same room is discarded and heals nothing.
-- **Weapons** are diamonds. Equipping one discards the weapon you were holding. Its points start at its rank. Used in a fight, it blocks those points: you take `max(0, monster − points)`, and the points left are `weapon − monster`. At 0 or below, the weapon breaks and leaves your hand. Barehanded is always allowed, and it does not change the weapon.
+- **Weapons** are diamonds. Equipping one discards the weapon you were holding and every monster stacked on it. The weapon's rank never changes. Used in a fight, it blocks that rank: you take `max(0, monster − rank)`. The slain monster is stacked on the weapon. A fresh weapon can fight any monster. After a kill, it can only fight a monster whose rank is less than or equal to the last monster on the stack. If the monster is stronger than that, the weapon stays equipped and you fight barehanded. Barehanded is always allowed, and it does not change the weapon or the stack.
 - Cards come in **rooms of 4**. You play until one card is left, and that card stays in its slot while the empty slots refill. If the dungeon cannot fill four cards, you resolve every card that is left. That room cannot be avoided.
 - **Avoid** is only for a fresh room of four, and never two rooms in a row. The four cards go on the bottom of the dungeon, slot 1 first, so that card is drawn first when you reach them again.
-- The run ends at 0 health. The killing blow can take you below 0. That monster is discarded and is not part of the penalty.
+- The run ends at 0 health. The killing blow can take you below 0. That monster is not part of the penalty. A barehanded kill is discarded. A weapon kill stays on the weapon.
 - **Escape:** the score is your health. If that health is 20 and the last card you resolved was a potion, the potion's full rank is added.
 - **Death,** including giving up: the score is your health minus the ranks of the monsters still face-down in the dungeon.
 
@@ -21,10 +21,10 @@ The dungeon is 44 cards. Hearts and diamonds are 2–10. Clubs and spades are 2 
 
 These are the PICO-8 buttons. On a keyboard, the arrows move, **X** (also V or M) confirms, and **Z** (also C or N) is the O button.
 
-- **Left / Right** move between the cards in the room. In a fight they swap between the weapon and barehanded, when the weapon can be used.
-- **X** takes the highlighted card (drink, equip, or aim a monster), strikes in a fight, or starts a new run after you escape or die.
+- **Left / Right** move between the cards in the room. In a fight they swap between the weapon and a fist (barehanded), when the weapon can be used. A weapon that cannot fight that monster is shown dim, and the fist is the only choice.
+- **X** takes the highlighted card (drink, equip, or aim a monster), strikes in a fight, skips an animation that is still playing, or starts a new run after you escape or die.
 - **O** backs out of a monster before the blow.
-- **Down** moves to the skip and give-up icons. **Left / Right** switches between them, **Up** returns to the cards, and **X** presses the highlighted one. Skip avoids the room when that is allowed. Give up ends the run.
+- **Down**, while you are choosing a card, moves to the skip and give-up icons. It does nothing during a fight. **Left / Right** switches between the icons, **Up** returns to the cards, and **X** presses the highlighted one. Skip avoids the room when that is allowed. Give up ends the run.
 - Those two icons can also be clicked. Skip is on the left, give up on the right. Once the run is over, the give-up icon starts a new run.
 
 ## Run it in PICO-8

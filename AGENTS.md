@@ -24,6 +24,16 @@ Agents cannot run PICO-8 and cannot re-export. After a change to the cart or the
 
 PICO-8 is proprietary. Never commit the binary, `pico8`, `pico8_dyn`, a `pico-8/` folder, or a zip of it.
 
+## Rules tests
+
+The cart rules can be checked without PICO-8. From the repo root:
+
+```
+lua5.4 tests/rules_test.lua
+```
+
+`lua` works too when it is Lua 5.2 or newer. The script stubs the PICO-8 API, loads `card_dungeon/card_dungeon.lua`, and checks the weapon rule, the scoring edges, and that random games keep all 44 cards. It is not part of the cart and costs no tokens.
+
 ## Changes
 
 Changes go through pull requests. The owner squash-merges them.
