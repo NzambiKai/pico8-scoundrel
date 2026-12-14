@@ -63,6 +63,7 @@ function rect() end
 function rectfill() end
 function line() end
 function pset() end
+function sfx() end
 
 local held = {}
 function btn(i) return held[i] == true end
