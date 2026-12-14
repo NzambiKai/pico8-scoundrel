@@ -27,7 +27,7 @@ These are the PICO-8 buttons. On a keyboard, the arrows move, **X** (also V or M
 - **Down**, while you are choosing a card, moves to the skip and give-up icons. It does nothing during a fight. **Left / Right** switches between the icons, **Up** returns to the cards, and **X** presses the highlighted one. Skip avoids the room when that is allowed. Give up ends the run and opens the result.
 - Those two icons can also be clicked. Skip is on the left, give up on the right. They are only on the play screen.
 
-The cart opens on a title. How to play is four pictures: a monster's damage, one potion in a room, a weapon that can only fight at or under its last kill, and skipping a room once. A finished run shows a big game over or victory heading, the score, and the best score. The best score is kept in the cart's save data. Short, quiet sounds mark a dealt card, a drink, a wasted potion, a weapon, a hit, a kill, a skip, a menu move, and the end of a run.
+The cart opens on a title. How to play is four pictures: a monster's damage, one potion in a room, a weapon that can only fight at or under its last kill, and skipping a room once. A finished run shows a big game over or victory heading. The best score is kept in the cart's save data and shown on the title. Short, quiet sounds mark a dealt card, a drink, a wasted potion, a weapon, a hit, a kill, a skip, a menu move, and the end of a run.
 
 ## Run it in PICO-8
 

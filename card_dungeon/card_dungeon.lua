@@ -1271,28 +1271,15 @@ function over_draw()
     col=10
     word="victory"
   end
-  draw_hp()
-  draw_banner(word, 20, col)
-  local label=tostr(g.score)
-  local extra=""
-  if won and g.bonus>0 then extra="+"..g.bonus end
-  local w=#label*4
-  if #extra>0 then w+=4+#extra*4 end
-  local sx=flr((128-w)/2)
-  print(label, sx, 36, col)
-  if #extra>0 then
-    print(extra, sx+#label*4+4, 36, 11)
-  end
-  local b="best "..best
-  print(b, flr((128-#b*4)/2), 46, 10)
+  draw_banner(word, 18, col)
   if won then
     for i=0,5 do
       local a=scene_t/40+i/6
-      pset(64+cos(a)*22, 80+sin(a)*10, 10)
-      pset(64+cos(a+0.02)*14, 80+sin(a)*6, 7)
+      pset(64+cos(a)*22, 72+sin(a)*10, 10)
+      pset(64+cos(a+0.02)*14, 72+sin(a)*6, 7)
     end
   else
-    draw_fan(64, ex_mon, ex_mon, ex_mon, ex_mon)
+    draw_fan(54, ex_mon, ex_mon, ex_mon, ex_mon)
   end
   draw_prompts("again", "title")
 end
