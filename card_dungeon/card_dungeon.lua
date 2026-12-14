@@ -425,6 +425,10 @@ function dbg_latch()
   end
 end
 
+-- x confirms. z goes back. the rules do not read these.
+btn_ok=5
+btn_back=4
+
 function tapped(i)
   return btn(i) and not dbg_was[i]
 end
@@ -577,7 +581,7 @@ end
 
 function play_update()
   if #anims>0 then
-    if tapped(5) then
+    if tapped(btn_ok) then
       anims={}
       anim_t=0
       hp_snap()
@@ -623,12 +627,12 @@ function play_update()
       dbg_pick=1-dbg_pick
       blip(snd.tick)
     end
-    if tapped(5) then
+    if tapped(btn_ok) then
       act_fight(dbg_pick==1)
       dbg_aim=nil
       dbg_pick=0
       anim_from(g.last)
-    elseif tapped(4) then
+    elseif tapped(btn_back) then
       act_cancel()
       dbg_aim=nil
       dbg_pick=0
@@ -644,7 +648,7 @@ function play_update()
     elseif tapped(0) or tapped(1) then
       dbg_btn=1-dbg_btn
       blip(snd.tick)
-    elseif tapped(5) then
+    elseif tapped(btn_ok) then
       press_focused_button()
     end
     dbg_latch()
@@ -668,7 +672,7 @@ function play_update()
   end
   if tapped(0) then dbg_move(-1) end
   if tapped(1) then dbg_move(1) end
-  if tapped(5) then
+  if tapped(btn_ok) then
     act_take(dbg_i)
     anim_from(g.last)
   end
@@ -1101,9 +1105,9 @@ function draw_banner(s, y, col)
   draw_word(s, x, y, col)
 end
 
-function draw_prompts(a, b)
-  print("z/\142 "..a, 8, 110, 7)
-  print("x/\151 "..b, 8, 118, 6)
+function draw_prompts(ok, back)
+  print("x/\151 "..ok, 8, 110, 7)
+  print("z/\142 "..back, 8, 118, 6)
 end
 
 function draw_dots()
@@ -1115,11 +1119,11 @@ function draw_dots()
 end
 
 function title_update()
-  if tapped(4) then
+  if tapped(btn_ok) then
     blip(snd.ok)
     reset_run()
     go("play")
-  elseif tapped(5) then
+  elseif tapped(btn_back) then
     blip(snd.ok)
     page=1
     go("howto")
@@ -1151,7 +1155,7 @@ function howto_update()
     page+=1
     blip(snd.tick)
   end
-  if tapped(4) then
+  if tapped(btn_back) then
     blip(snd.ok)
     go("title")
   end
@@ -1187,10 +1191,10 @@ function howto_draw()
 end
 
 function over_update()
-  if tapped(4) then
+  if tapped(btn_ok) then
     reset_run()
     go("play")
-  elseif tapped(5) then
+  elseif tapped(btn_back) then
     go("title")
   end
   dbg_latch()
