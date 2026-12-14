@@ -776,6 +776,13 @@ function in_deal(slot)
   return false
 end
 
+function hp_preview_loss()
+  if g.phase~="fight" then return 0 end
+  local p=preview_fight(dbg_pick==1)
+  if not p then return 0 end
+  return p.damage
+end
+
 function draw_hp()
   local v=g.hp
   local s=anims[1]
@@ -784,6 +791,14 @@ function draw_hp()
     if t>1 then t=1 end
     v=s.a+(s.b-s.a)*t
   end
+  local loss=hp_preview_loss()
+  local keep=v-loss
+  if keep<0 then keep=0 end
+  local lethal=loss>=v and v>0
+  local dark=false
+  if loss>0 then
+    dark=flr(time()*30/8)%2==0
+  end
   for i=0,19 do
     local f=v-i
     local col=1
@@ -791,6 +806,13 @@ function draw_hp()
       col=8
     elseif f>0 then
       col=9
+    end
+    if loss>0 and f>0 and i>=keep then
+      if dark then
+        col=0
+      elseif lethal then
+        col=10
+      end
     end
     rectfill(2+i*4, 2, 4+i*4, 7, col)
   end
