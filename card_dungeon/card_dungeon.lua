@@ -7,13 +7,8 @@
 --
 -- g.phase        "play" | "fight" | "win" | "dead"
 -- scene          "title" | "howto" | "play" | "over". rules do not read this.
--- best           best finished score, or nil. rules do not read this.
 -- g.hp           current health. max is g.max_hp (20). can drop below 0 on the killing blow.
 -- hp_show        displayed health. the draw layer eases it toward g.hp. rules do not read it.
--- g.score        set when the run ends
--- g.bonus        potion added to a winning score
--- g.penalty      monster value subtracted from a losing score
--- g.penalty_n    how many dungeon monsters were subtracted
 -- g.dungeon      face-down deck. [1] is the next card drawn.
 -- g.room         four slots. a slot is a card or nil. the leftover card stays in its slot.
 -- g.weapon       nil, or {card, slain}. slain is the stack. the last monster is the limit.
@@ -23,8 +18,7 @@
 -- g.must_clear   the deck could not fill 4 cards. resolve every card. no avoid.
 -- g.pending      room slot of the monster you are aiming at
 -- g.room_n
--- g.last_card    last card actually resolved
--- g.last         result of the last act_* call. ok, kind, phase, score, dealt, and kind-specific fields.
+-- g.last         result of the last act_* call. ok, kind, phase, dealt, and kind-specific fields.
 -- g.dealt        cards just drawn: {slot, card}
 -- g.err          reason string when the last call was illegal
 --
@@ -35,11 +29,11 @@
 --   act_fight(use_weapon)    true uses the weapon, false is barehanded.
 --   act_cancel()             back out of a monster before the blow.
 --   act_avoid()              only a fresh room of 4, and never two rooms in a row.
---   act_forfeit()            end the run now. same score as dying.
+--   act_forfeit()            end the run now.
 --   can_act_take(slot) can_act_fight(use_weapon) can_act_avoid()
 --   can_weapon(mon) fight_damage(mon, use_weapon)
 --   preview_take(slot) preview_fight(use_weapon)
---   card_kind(c) room_count() remaining_monsters()
+--   card_kind(c) room_count()
 --
 -- rules worth naming
 --   a weapon blocks its printed rank. you take max(0, monster - rank).
@@ -51,11 +45,9 @@
 --   equipping discards the old weapon and every monster stacked on it.
 --   one potion heals per room, capped at 20. the next one in that room is discarded.
 --   avoid puts slots 1..4 on the bottom of the dungeon, so slot 1 is drawn first later.
---   the run ends at 0 health. the killing monster is not in the penalty.
---   the penalty is the monsters still in the face-down dungeon.
---   giving up uses that same penalty. face-up room cards are not counted.
---   a win scores your health. if that health is 20 and the last resolved card was a
---   potion, the potion's full rank is added on top.
+--   the run ends at 0 health. the killing blow can take health below 0.
+--   giving up ends the run. face-up room cards stay.
+--   a win is an empty room and an empty dungeon.
 
 suit_s=0
 suit_h=1
@@ -87,18 +79,6 @@ function room_count()
   return n
 end
 
-function remaining_monsters()
-  local n=0
-  local v=0
-  for c in all(g.dungeon) do
-    if card_kind(c)=="monster" then
-      n+=1
-      v+=c.rank
-    end
-  end
-  return n,v
-end
-
 function discard(c)
   add(g.discard, c)
 end
@@ -120,7 +100,6 @@ end
 function succeed(ev)
   ev.ok=true
   ev.phase=g.phase
-  ev.score=g.score
   ev.dealt=g.dealt
   g.last=ev
   g.err=nil
@@ -205,39 +184,11 @@ function preview_fight(use_weapon)
 end
 
 function win()
-  local bonus=0
-  if g.hp==20 and g.last_card and card_kind(g.last_card)=="potion" then
-    bonus=g.last_card.rank
-  end
-  g.bonus=bonus
-  g.score=g.hp+bonus
   g.phase="win"
 end
 
 function die()
-  local n,v=remaining_monsters()
-  g.penalty_n=n
-  g.penalty=v
-  g.score=g.hp-v
   g.phase="dead"
-end
-
-function consider_best(old, score)
-  if old==nil or score>old then return score end
-  return old
-end
-
-function note_best(score)
-  best=consider_best(best, score)
-  dset(0, 1)
-  dset(1, best)
-end
-
-function load_best()
-  best=nil
-  if dget(0)~=0 then
-    best=dget(1)
-  end
 end
 
 function fill_room()
@@ -284,10 +235,6 @@ function new_game(seed, deck)
     phase="play",
     hp=20,
     max_hp=20,
-    score=nil,
-    bonus=0,
-    penalty=0,
-    penalty_n=0,
     dungeon={},
     room={},
     weapon=nil,
@@ -297,7 +244,6 @@ function new_game(seed, deck)
     must_clear=false,
     pending=nil,
     room_n=0,
-    last_card=nil,
     last=nil,
     dealt={},
     err=nil,
@@ -348,7 +294,6 @@ function act_take(slot)
     return succeed({kind="aim", card=c, slot=slot})
   end
   g.room[slot]=nil
-  g.last_card=c
   local ev
   if kind=="weapon" then
     local old=g.weapon
@@ -396,7 +341,6 @@ function act_fight(use_weapon)
   g.hp-=dmg
   g.room[slot]=nil
   g.pending=nil
-  g.last_card=c
   if use_weapon then
     add(g.weapon.slain, c)
   else
@@ -474,7 +418,6 @@ hp_sw_d=0
 scene="play"
 scene_t=0
 page=1
-best=nil
 
 function dbg_latch()
   for i=0,5 do
@@ -596,13 +539,13 @@ function end_or_forfeit()
   if g.phase=="win" or g.phase=="dead" then
     anims={}
     anim_t=0
-    enter_over()
+    go("over")
     return
   end
   dbg_aim=nil
   act_forfeit()
   anim_from(g.last)
-  if #anims==0 then enter_over() end
+  if #anims==0 then go("over") end
 end
 
 function skip_box()
@@ -626,8 +569,6 @@ end
 
 function _init()
   poke(0x5f2d, 1)
-  cartdata("nzambikai_scoundrel")
-  load_best()
   dbg_mdown=false
   go("title")
   dbg_was={}
@@ -647,7 +588,7 @@ function play_update()
     return
   end
   if g.phase=="win" or g.phase=="dead" then
-    enter_over()
+    go("over")
     dbg_latch()
     return
   end
@@ -1134,11 +1075,6 @@ function go(name)
   scene_t=0
 end
 
-function enter_over()
-  note_best(g.score)
-  go("over")
-end
-
 function draw_glyph(bits, x, y, col)
   for row=1,5 do
     local v=bits[row]
@@ -1202,10 +1138,7 @@ end
 
 function title_draw()
   draw_banner("scoundrel", 18, 7)
-  draw_fan(58, ex_mon, ex_pot, ex_wpn, ex_no)
-  if best~=nil then
-    print("best "..best, 44, 100, 10)
-  end
+  draw_fan(54, ex_mon, ex_pot, ex_wpn, ex_no)
   draw_prompts("start", "how to")
 end
 

@@ -12,7 +12,7 @@ Game code is PICO-8 Lua in `card_dungeon/card_dungeon.lua`. `card_dungeon.p8` in
 
 Follow the file header. `g` and the `act_*` functions are the rules and state. Drawing and input read `g` and call those functions. They do not own the rules. Keep that split.
 
-`scene` is `title`, `howto`, `play`, or `over`. Each scene has its own update and draw. `g.phase` stays `play`, `fight`, `win`, or `dead`, and only the play and over scenes read it. `best` is the best finished score, saved with `cartdata("nzambikai_scoundrel")`. The rules do not read `scene` or `best`. The play scene draws the room, weapon, and barehanded slot outlines under the cards, a short action word under the highlighted room card, and keeps the barehanded card beside the weapon. `hp_show` is display health. The draw layer steps it toward `g.hp`. A fight or a highlighted potion previews that change on the bar. A killing blow flashes the remaining pips. The rules do not read `hp_show`. Sound is `blip(snd.*)` from input and animation. The rules do not play it. The patterns are in the cart `__sfx__` section. There is no music.
+`scene` is `title`, `howto`, `play`, or `over`. Each scene has its own update and draw. `g.phase` stays `play`, `fight`, `win`, or `dead`, and only the play and over scenes read it. The rules do not read `scene`. The play scene draws the room, weapon, and barehanded slot outlines under the cards, a short action word under the highlighted room card, and keeps the barehanded card beside the weapon. `hp_show` is display health. The draw layer steps it toward `g.hp`. A fight or a highlighted potion previews that change on the bar. A killing blow flashes the remaining pips. The rules do not read `hp_show`. Sound is `blip(snd.*)` from input and animation. The rules do not play it. The patterns are in the cart `__sfx__` section. There is no music.
 
 Do not edit the `__gfx__` data in the `.p8` by hand unless asked.
 
@@ -34,7 +34,7 @@ The cart rules can be checked without PICO-8. From the repo root:
 lua5.4 tests/rules_test.lua
 ```
 
-`lua` works too when it is Lua 5.2 or newer. The script stubs the PICO-8 API, loads `card_dungeon/card_dungeon.lua`, and checks the weapon rule, the scoring edges, the best-score update, and that random games keep all 44 cards. It is not part of the cart and costs no tokens.
+`lua` works too when it is Lua 5.2 or newer. The script stubs the PICO-8 API, loads `card_dungeon/card_dungeon.lua`, and checks the weapon rule, how a run ends, and that random games keep all 44 cards. It is not part of the cart and costs no tokens.
 
 ## Changes
 

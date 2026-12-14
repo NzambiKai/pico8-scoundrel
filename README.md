@@ -13,9 +13,8 @@ The dungeon is 44 cards. Hearts and diamonds are 2–10. Clubs and spades are 2 
 - **Weapons** are diamonds. Equipping one discards the weapon you were holding and every monster stacked on it. The weapon's rank never changes. Used in a fight, it blocks that rank: you take `max(0, monster − rank)`. The slain monster is stacked on the weapon. A fresh weapon can fight any monster. After a kill, it can only fight a monster whose rank is less than or equal to the last monster on the stack. If the monster is stronger than that, the weapon stays equipped and you fight barehanded. Barehanded is always allowed, and it does not change the weapon or the stack.
 - Cards come in **rooms of 4**. You play until one card is left, and that card stays in its slot while the empty slots refill. If the dungeon cannot fill four cards, you resolve every card that is left. That room cannot be avoided.
 - **Avoid** is only for a fresh room of four, and never two rooms in a row. The four cards go on the bottom of the dungeon, slot 1 first, so that card is drawn first when you reach them again.
-- The run ends at 0 health. The killing blow can take you below 0. That monster is not part of the penalty. A barehanded kill is discarded. A weapon kill stays on the weapon.
-- **Escape:** the score is your health. If that health is 20 and the last card you resolved was a potion, the potion's full rank is added.
-- **Death,** including giving up: the score is your health minus the ranks of the monsters still face-down in the dungeon.
+- The run ends at 0 health. The killing blow can take you below 0. A barehanded kill is discarded. A weapon kill stays on the weapon.
+- Clearing the dungeon is a win. Giving up ends the run. Cards still face up in the room stay there.
 
 ## Controls
 
@@ -27,7 +26,7 @@ These are the PICO-8 buttons. On a keyboard, the arrows move, **X** (also V or M
 - **Down**, while you are choosing a card, moves to the skip and give-up icons. It does nothing during a fight. **Left / Right** switches between the icons, **Up** returns to the cards, and **X** presses the highlighted one. Skip avoids the room when that is allowed. Give up ends the run and opens the result.
 - Those two icons can also be clicked. Skip is on the left, give up on the right. They are only on the play screen.
 
-The cart opens on a title. How to play is four pictures: a monster's damage, one potion in a room, a weapon that can only fight at or under its last kill, and skipping a room once. A finished run shows a big game over or victory heading. The best score is kept in the cart's save data and shown on the title. Short, quiet sounds mark a dealt card, a drink, a wasted potion, a weapon, a hit, a kill, a skip, a menu move, and the end of a run.
+The cart opens on a title. How to play is four pictures: a monster's damage, one potion in a room, a weapon that can only fight at or under its last kill, and skipping a room once. A finished run shows a big game over or victory heading. Short, quiet sounds mark a dealt card, a drink, a wasted potion, a weapon, a hit, a kill, a skip, a menu move, and the end of a run.
 
 ## Run it in PICO-8
 
