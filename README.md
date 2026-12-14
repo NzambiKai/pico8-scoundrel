@@ -1,1 +1,44 @@
 # pico8-scoundrel
+
+A PICO-8 version of Scoundrel, the solo dungeon-crawler card game. You clear a dungeon of playing cards: drink potions, equip weapons, and fight monsters until you escape or die.
+
+Play it in a browser at <https://nzambikai.github.io/pico8-scoundrel/>. The page is the PICO-8 web export. Click the cart to start. On a phone, the export's touch controls are the same buttons listed below.
+
+## Rules
+
+The dungeon is 44 cards. Hearts and diamonds are 2–10. Clubs and spades are 2 through ace. An ace is 14, a king 13, a queen 12, a jack 11. You start at 20 health, and health never goes above 20.
+
+- **Monsters** are spades and clubs. The rank is the damage.
+- **Potions** are hearts. One potion in a room heals its rank, up to 20. A second potion in that same room is discarded and heals nothing.
+- **Weapons** are diamonds. Equipping one discards the weapon you were holding. Its points start at its rank. Used in a fight, it blocks those points: you take `max(0, monster − points)`, and the points left are `weapon − monster`. At 0 or below, the weapon breaks and leaves your hand. Barehanded is always allowed, and it does not change the weapon.
+- Cards come in **rooms of 4**. You play until one card is left, and that card stays in its slot while the empty slots refill. If the dungeon cannot fill four cards, you resolve every card that is left. That room cannot be avoided.
+- **Avoid** is only for a fresh room of four, and never two rooms in a row. The four cards go on the bottom of the dungeon, slot 1 first, so that card is drawn first when you reach them again.
+- The run ends at 0 health. The killing blow can take you below 0. That monster is discarded and is not part of the penalty.
+- **Escape:** the score is your health. If that health is 20 and the last card you resolved was a potion, the potion's full rank is added.
+- **Death,** including giving up: the score is your health minus the ranks of the monsters still face-down in the dungeon.
+
+## Controls
+
+These are the PICO-8 buttons. On a keyboard, the arrows move, **X** (also V or M) confirms, and **Z** (also C or N) is the O button.
+
+- **Left / Right** move between the cards in the room. In a fight they swap between the weapon and barehanded, when the weapon can be used.
+- **X** takes the highlighted card (drink, equip, or aim a monster), strikes in a fight, or starts a new run after you escape or die.
+- **O** backs out of a monster before the blow.
+- **Down** moves to the skip and give-up icons. **Left / Right** switches between them, **Up** returns to the cards, and **X** presses the highlighted one. Skip avoids the room when that is allowed. Give up ends the run.
+- Those two icons can also be clicked. Skip is on the left, give up on the right. Once the run is over, the give-up icon starts a new run.
+
+## Run it in PICO-8
+
+Keep `card_dungeon.p8` and the `card_dungeon` folder side by side. The cart is the sprites plus `#include card_dungeon/card_dungeon.lua`, so the folder has to stay next to the cart. Load `card_dungeon.p8` and run it.
+
+`web/` is a build output: the HTML export from PICO-8 (`index.html`, `index.js`, and `card_dungeon.p8.png`). After a code change, re-export that folder from PICO-8. Do not edit it by hand.
+
+## Layout
+
+```
+card_dungeon.p8                 cart: sprites and the include
+card_dungeon/card_dungeon.lua   game code
+web/                            PICO-8 web export
+```
+
+Another game can use the same shape: `<game>.p8`, `<game>/<game>.lua`, and `web/`.

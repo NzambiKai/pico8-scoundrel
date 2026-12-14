@@ -1,0 +1,10 @@
+.DS_Store
+__MACOSX/
+
+# PICO-8 is proprietary. Never commit the binary or a distribution archive.
+pico8
+pico8.exe
+pico8_dyn
+pico8_dyn.exe
+pico-8/
+*.zip
