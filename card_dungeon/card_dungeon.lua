@@ -849,14 +849,15 @@ function draw_hp()
   local v=hp_show
   local d=0
   if v==g.hp then d=hp_preview() end
+  local lethal=d<0 and -d>=v and v>0
   local swept=0
-  if d==0 then
+  if d==0 or lethal then
     hp_sw=0
     hp_sw_d=0
   else
     swept=hp_swept(d, v)
   end
-  local lethal=d<0 and -d>=v and v>0
+  local flash=lethal and scene_t%16<8
   for i=0,19 do
     local x=2+i*4
     rectfill(x, 2, x+2, 7, slot_col)
@@ -867,9 +868,10 @@ function draw_hp()
     elseif f>0 then
       col=9
     end
-    if d<0 and swept>0 and f>0 and i>=v-swept then
-      col=7
-      if lethal then col=10 end
+    if flash and f>0 then
+      col=10
+    elseif d<0 and swept>0 and f>0 and i>=v-swept then
+      col=10
     elseif d>0 and i>=v and i<v+swept then
       col=11
     end
