@@ -437,6 +437,27 @@ end
 -- input and presentation. this layer reads g and calls act_*.
 -- anims is a queue of short steps built from g.last.
 -- the rules above do not read anims. x skips the queue.
+-- blip() plays one snd.* effect. the rules do not call it.
+-- 0 deal  1 equip  2 drink  3 waste  4 thud  5 crunch
+-- 6 whoosh  7 tick  8 ok  9 dead  10 win
+
+snd={
+  deal=0,
+  equip=1,
+  drink=2,
+  waste=3,
+  thud=4,
+  crunch=5,
+  whoosh=6,
+  tick=7,
+  ok=8,
+  dead=9,
+  win=10,
+}
+
+function blip(id)
+  sfx(id)
+end
 
 dbg_i=1
 dbg_pick=0
@@ -472,6 +493,7 @@ function dbg_move(dir)
     if i<1 then i=4 end
     if i>4 then i=1 end
     if g.room[i] then
+      if i~=dbg_i then blip(snd.tick) end
       dbg_i=i
       return
     end
@@ -482,14 +504,33 @@ function anim_add(s)
   add(anims, s)
 end
 
+function anim_run()
+  local s=anims[1]
+  anim_t+=1
+  if s.k=="deal" and (anim_t-1)%3==0 then
+    local i=flr((anim_t-1)/3)+1
+    if i<=#s.cards then blip(snd.deal) end
+  end
+  if anim_t>s.d then
+    deli(anims, 1)
+    anim_t=0
+  end
+end
+
 function anim_from(ev)
   if not ev or not ev.ok then return end
   local k=ev.kind
   if k=="equip" then
+    blip(snd.equip)
     anim_add({k="slide", c=ev.card, slot=ev.slot, d=10})
-  elseif k=="potion" and ev.healed>0 then
-    anim_add({k="pip", slot=ev.slot, n=ev.healed, a=g.hp-ev.healed, b=g.hp, d=12})
+  elseif k=="potion" then
+    blip(ev.wasted and snd.waste or snd.drink)
+    if ev.healed>0 then
+      anim_add({k="pip", slot=ev.slot, n=ev.healed, a=g.hp-ev.healed, b=g.hp, d=12})
+    end
   elseif k=="fight" then
+    if ev.damage>0 then blip(snd.thud) end
+    blip(snd.crunch)
     local dur=12
     if ev.damage==0 then dur=6 end
     anim_add({
@@ -502,6 +543,13 @@ function anim_from(ev)
       b=g.hp,
       d=dur,
     })
+  elseif k=="avoid" then
+    blip(snd.whoosh)
+  end
+  if ev.phase=="dead" then
+    blip(snd.dead)
+  elseif ev.phase=="win" then
+    blip(snd.win)
   end
   if ev.dealt and #ev.dealt>0 then
     anim_add({k="deal", cards=ev.dealt, d=8+(#ev.dealt-1)*3})
@@ -593,11 +641,7 @@ function play_update()
       anim_t=0
       hp_snap()
     else
-      anim_t+=1
-      if anim_t>anims[1].d then
-        deli(anims, 1)
-        anim_t=0
-      end
+      anim_run()
     end
     dbg_latch()
     return
@@ -636,6 +680,7 @@ function play_update()
     if not can_w then dbg_pick=0 end
     if can_w and (tapped(0) or tapped(1)) then
       dbg_pick=1-dbg_pick
+      blip(snd.tick)
     end
     if tapped(5) then
       act_fight(dbg_pick==1)
@@ -654,8 +699,10 @@ function play_update()
   if dbg_focus=="buttons" then
     if tapped(2) then
       dbg_focus="cards"
+      blip(snd.tick)
     elseif tapped(0) or tapped(1) then
       dbg_btn=1-dbg_btn
+      blip(snd.tick)
     elseif tapped(5) then
       press_focused_button()
     end
@@ -665,6 +712,7 @@ function play_update()
 
   if tapped(3) then
     focus_buttons()
+    blip(snd.tick)
     dbg_latch()
     return
   end
@@ -1118,9 +1166,11 @@ end
 
 function title_update()
   if tapped(4) then
+    blip(snd.ok)
     reset_run()
     go("play")
   elseif tapped(5) then
+    blip(snd.ok)
     page=1
     go("howto")
   end
@@ -1146,9 +1196,18 @@ function title_draw()
 end
 
 function howto_update()
-  if tapped(0) then page=max(1, page-1) end
-  if tapped(1) then page=min(4, page+1) end
-  if tapped(4) then go("title") end
+  if tapped(0) and page>1 then
+    page-=1
+    blip(snd.tick)
+  end
+  if tapped(1) and page<4 then
+    page+=1
+    blip(snd.tick)
+  end
+  if tapped(4) then
+    blip(snd.ok)
+    go("title")
+  end
   dbg_latch()
 end
 

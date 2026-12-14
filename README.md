@@ -27,11 +27,11 @@ These are the PICO-8 buttons. On a keyboard, the arrows move, **X** (also V or M
 - **Down**, while you are choosing a card, moves to the skip and give-up icons. It does nothing during a fight. **Left / Right** switches between the icons, **Up** returns to the cards, and **X** presses the highlighted one. Skip avoids the room when that is allowed. Give up ends the run and opens the result.
 - Those two icons can also be clicked. Skip is on the left, give up on the right. They are only on the play screen.
 
-The cart opens on a title. How to play is four pictures: a monster's damage, one potion in a room, a weapon that can only fight at or under its last kill, and skipping a room once. A finished run shows the score and the best score. The best score is kept in the cart's save data.
+The cart opens on a title. How to play is four pictures: a monster's damage, one potion in a room, a weapon that can only fight at or under its last kill, and skipping a room once. A finished run shows the score and the best score. The best score is kept in the cart's save data. Short, quiet sounds mark a dealt card, a drink, a wasted potion, a weapon, a hit, a kill, a skip, a menu move, and the end of a run.
 
 ## Run it in PICO-8
 
-Keep `card_dungeon.p8` and the `card_dungeon` folder side by side. The cart is the sprites plus `#include card_dungeon/card_dungeon.lua`, so the folder has to stay next to the cart. Load `card_dungeon.p8` and run it.
+Keep `card_dungeon.p8` and the `card_dungeon` folder side by side. The cart is the sprites and sound effects plus `#include card_dungeon/card_dungeon.lua`, so the folder has to stay next to the cart. Load `card_dungeon.p8` and run it.
 
 `web/` is a build output: the HTML export from PICO-8 (`index.html`, `index.js`, and `card_dungeon.p8.png`). After a code change, re-export that folder from PICO-8. Do not edit it by hand.
 
