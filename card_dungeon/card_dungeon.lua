@@ -846,44 +846,21 @@ end
 
 function act_word(c)
   local kind=card_kind(c)
-  if kind=="weapon" then return "equip",7,5 end
+  if kind=="weapon" then return "equip",7 end
   if kind=="potion" then
-    if g.potion_used then return "waste",5,5 end
-    return "drink",11,3
+    if g.potion_used then return "waste",5 end
+    return "drink",11
   end
-  return "attack",8,2
+  return "attack",8
 end
 
 function draw_act_labels()
-  if g.phase~="play" then return end
-  for i=1,4 do
-    local c=g.room[i]
-    if c and not in_deal(i) then
-      local word,on,off=act_word(c)
-      local col=off
-      if dbg_focus=="cards" and dbg_i==i then col=on end
-      draw_text_c(word, card_x(i), 50, 20, col)
-    end
-  end
-end
-
-function hit_word(name, dmg)
-  return name.." -"..dmg
-end
-
-function draw_fight_labels()
-  if g.phase~="fight" then return end
-  local mon=g.room[g.pending]
-  if not mon then return end
-  if g.weapon then
-    local col=5
-    if dbg_pick==1 and can_weapon(mon) then col=7 end
-    local word=hit_word("sword", fight_damage(mon, true))
-    draw_text_c(word, 2, 94, 20, col)
-  end
-  local col=5
-  if dbg_pick==0 then col=7 end
-  draw_text_c(hit_word("bare", fight_damage(mon, false)), fist_x, 94, 20, col)
+  if g.phase~="play" or dbg_focus~="cards" then return end
+  local i=dbg_i
+  local c=g.room[i]
+  if not c or in_deal(i) then return end
+  local word,col=act_word(c)
+  draw_text_c(word, card_x(i), 50, 20, col)
 end
 
 function draw_weapon()
@@ -975,7 +952,6 @@ function play_draw()
     draw_card_slot(fist_x, fist_y)
   end
   draw_act_labels()
-  draw_fight_labels()
   draw_anims()
 
   local mx, my=stat(32), stat(33)
