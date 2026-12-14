@@ -825,20 +825,8 @@ function pal_grey()
   for i=1,15 do pal(i, 5) end
 end
 
--- dim a card without flattening the icon. body 2->1, blade 7->13 and 6->5,
--- slash 8->2, hilt 4->2. colour 5 stays, so the hilt stripe does not vanish.
-function pal_dim()
-  pal(2, 1)
-  pal(7, 13)
-  pal(6, 5)
-  pal(8, 2)
-  pal(4, 2)
-end
-
 function draw_fist(x, y, on)
-  if not on then pal_dim() end
   draw_face(x, y, bare_spr, "0", 7)
-  pal()
   if on then
     rline(x-1, y-1, 22, 30, 10)
   end
@@ -914,7 +902,7 @@ function draw_weapon()
     border=10
   end
   if dim then
-    pal_dim()
+    pal_grey()
   end
   draw_card(g.weapon.card, 2, 64, border, false)
   pal()
@@ -981,7 +969,11 @@ function play_draw()
   end
 
   draw_weapon()
-  draw_fist(fist_x, fist_y, g.phase=="fight" and dbg_pick==0)
+  if g.phase=="fight" then
+    draw_fist(fist_x, fist_y, dbg_pick==0)
+  else
+    draw_card_slot(fist_x, fist_y)
+  end
   draw_act_labels()
   draw_fight_labels()
   draw_anims()
