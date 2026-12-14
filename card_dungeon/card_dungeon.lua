@@ -658,11 +658,7 @@ end
 -- card art is one 8x8 sprite. 001 heal, 003 weapon, 005 monster.
 
 function rank_glyph(r)
-  if r<=10 then return tostr(r) end
-  if r==11 then return "j" end
-  if r==12 then return "q" end
-  if r==13 then return "k" end
-  return "a"
+  return tostr(r)
 end
 
 function draw_diamond(x, y, r, col)
@@ -766,6 +762,7 @@ function draw_hp()
     end
     rectfill(2+i*4, 2, 4+i*4, 7, col)
   end
+  print("hp "..flr(v).."/20", 2, 9, 7)
 end
 
 function draw_mini(c, x, y)
