@@ -51,6 +51,10 @@ function band() return 0 end
 function stat() return 0 end
 function poke() end
 function cls() end
+function cartdata() end
+local cartmem = {}
+function dget(i) return cartmem[i] or 0 end
+function dset(i, v) cartmem[i] = v end
 local say = print
 function print() end
 function spr() end
@@ -438,6 +442,36 @@ local function fuzz()
   eq(wins + deads, 300, "every game ended")
 end
 
+local function best_score_cases()
+  cartmem = {}
+  best = nil
+  eq(consider_best(nil, 4), 4, "first score")
+  eq(consider_best(4, 2), 4, "worse stays")
+  eq(consider_best(4, 9), 9, "better replaces")
+  eq(consider_best(-3, -1), -1, "less negative wins")
+  eq(consider_best(0, -1), 0, "zero beats a loss")
+  note_best(-5)
+  eq(best, -5, "stores a loss")
+  eq(dget(0), 1, "flag set")
+  eq(dget(1), -5, "value stored")
+  note_best(-8)
+  eq(best, -5, "worse loss ignored")
+  note_best(0)
+  eq(best, 0, "zero replaces a loss")
+  eq(dget(1), 0, "zero is stored")
+  best = nil
+  load_best()
+  eq(best, 0, "loads a zero")
+  note_best(12)
+  eq(best, 12, "win replaces")
+  best = nil
+  load_best()
+  eq(best, 12, "loads the saved best")
+  cartmem = {}
+  load_best()
+  eq(best, nil, "empty cart has no best")
+end
+
 local function deck_shape()
   new_game(1)
   local n, hearts, dias, clubs, spades = 0, 0, 0, 0, 0
@@ -466,5 +500,6 @@ equal_does_not_break()
 ace_damage()
 scoring()
 avoid_and_input()
+best_score_cases()
 fuzz()
 say("ok")

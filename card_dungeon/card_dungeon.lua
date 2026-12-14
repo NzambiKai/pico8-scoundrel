@@ -6,6 +6,8 @@
 --   rank 2-10, j 11, q 12, k 13, a 14
 --
 -- g.phase        "play" | "fight" | "win" | "dead"
+-- scene          "title" | "howto" | "play" | "over". rules do not read this.
+-- best           best finished score, or nil. rules do not read this.
 -- g.hp           current health. max is g.max_hp (20). can drop below 0 on the killing blow.
 -- g.score        set when the run ends
 -- g.bonus        potion added to a winning score
@@ -219,6 +221,24 @@ function die()
   g.phase="dead"
 end
 
+function consider_best(old, score)
+  if old==nil or score>old then return score end
+  return old
+end
+
+function note_best(score)
+  best=consider_best(best, score)
+  dset(0, 1)
+  dset(1, best)
+end
+
+function load_best()
+  best=nil
+  if dget(0)~=0 then
+    best=dget(1)
+  end
+end
+
 function fill_room()
   local dealt={}
   for i=1,4 do
@@ -425,6 +445,10 @@ dbg_btn=0
 dbg_was={}
 anims={}
 anim_t=0
+scene="play"
+scene_t=0
+page=1
+best=nil
 
 function dbg_latch()
   for i=0,5 do
@@ -516,12 +540,15 @@ end
 
 function end_or_forfeit()
   if g.phase=="win" or g.phase=="dead" then
-    reset_run()
+    anims={}
+    anim_t=0
+    enter_over()
     return
   end
   dbg_aim=nil
   act_forfeit()
   anim_from(g.last)
+  if #anims==0 then enter_over() end
 end
 
 function skip_box()
@@ -545,13 +572,15 @@ end
 
 function _init()
   poke(0x5f2d, 1)
+  cartdata("nzambikai_scoundrel")
+  load_best()
   dbg_mdown=false
-  reset_run()
+  go("title")
   dbg_was={}
   dbg_latch()
 end
 
-function _update()
+function play_update()
   if #anims>0 then
     if tapped(5) then
       anims={}
@@ -563,6 +592,11 @@ function _update()
         anim_t=0
       end
     end
+    dbg_latch()
+    return
+  end
+  if g.phase=="win" or g.phase=="dead" then
+    enter_over()
     dbg_latch()
     return
   end
@@ -616,11 +650,7 @@ function _update()
     elseif tapped(0) or tapped(1) then
       dbg_btn=1-dbg_btn
     elseif tapped(5) then
-      if g.phase=="win" or g.phase=="dead" then
-        reset_run()
-      else
-        press_focused_button()
-      end
+      press_focused_button()
     end
     dbg_latch()
     return
@@ -628,12 +658,6 @@ function _update()
 
   if tapped(3) then
     focus_buttons()
-    dbg_latch()
-    return
-  end
-
-  if g.phase=="win" or g.phase=="dead" then
-    if tapped(5) then reset_run() end
     dbg_latch()
     return
   end
@@ -864,8 +888,7 @@ function draw_anims()
   end
 end
 
-function _draw()
-  cls(0)
+function play_draw()
   draw_hp()
   local ds=tostr(#g.dungeon)
   print(ds, 100-#ds*4, 6, 7)
@@ -897,16 +920,6 @@ function _draw()
   end
   draw_anims()
 
-  if #anims==0 then
-    if g.phase=="win" then
-      local s="escaped "..g.score
-      if g.bonus>0 then s=s.."  potion +"..g.bonus end
-      print(s, 2, 104, 11)
-    elseif g.phase=="dead" then
-      print("died "..g.score.."  pen "..g.penalty, 2, 104, 8)
-    end
-  end
-
   local mx, my=stat(32), stat(33)
   local sx, sy, sw, sh=skip_box()
   local skip_on=can_act_avoid()
@@ -927,3 +940,197 @@ function _draw()
     rline(qx-1, qy-1, qw+2, qh+2, 10)
   end
 end
+
+-- 5x5 bits, low bit on the right. drawn at 2x.
+gly={
+  s={31,16,31,1,31},
+  c={15,16,16,16,15},
+  o={14,17,17,17,14},
+  u={17,17,17,17,14},
+  n={17,25,21,19,17},
+  d={30,17,17,17,30},
+  r={30,17,30,20,18},
+  e={31,16,30,16,31},
+  l={16,16,16,16,31},
+}
+
+ex_mon=make_card(suit_s, 8, 0)
+ex_pot=make_card(suit_h, 6, 0)
+ex_pot2=make_card(suit_h, 4, 0)
+ex_wpn=make_card(suit_d, 10, 0)
+ex_ok=make_card(suit_c, 6, 0)
+ex_no=make_card(suit_s, 9, 0)
+
+function go(name)
+  scene=name
+  scene_t=0
+end
+
+function enter_over()
+  note_best(g.score)
+  go("over")
+end
+
+function draw_glyph(bits, x, y, col)
+  for row=1,5 do
+    local v=bits[row]
+    for i=4,0,-1 do
+      if v%2>=1 then
+        rectfill(x+i*2, y+(row-1)*2, x+i*2+1, y+row*2-1, col)
+      end
+      v=flr(v/2)
+    end
+  end
+end
+
+function draw_word(s, x, y, col)
+  for i=1,#s do
+    draw_glyph(gly[sub(s, i, i)], x, y, col)
+    x+=11
+  end
+end
+
+function draw_prompts(a, b)
+  print("z/\142 "..a, 8, 110, 7)
+  print("x/\151 "..b, 8, 118, 6)
+end
+
+function draw_dots()
+  for i=1,4 do
+    local c=5
+    if i==page then c=7 end
+    rectfill(46+i*8, 102, 49+i*8, 105, c)
+  end
+end
+
+function title_update()
+  if tapped(4) then
+    reset_run()
+    go("play")
+  elseif tapped(5) then
+    page=1
+    go("howto")
+  end
+  dbg_latch()
+end
+
+function title_draw()
+  draw_word("scoundrel", 16, 19, 2)
+  draw_word("scoundrel", 15, 18, 7)
+  for i=1,4 do
+    local c=ex_mon
+    if i==2 then c=ex_pot
+    elseif i==3 then c=ex_wpn
+    elseif i==4 then c=ex_no end
+    local y=58+sin(scene_t/90+i/8)*2
+    if i==1 or i==4 then y+=6 end
+    draw_card(c, 16+i*16, y)
+  end
+  if best~=nil then
+    print("best "..best, 44, 100, 10)
+  end
+  draw_prompts("start", "how to")
+end
+
+function howto_update()
+  if tapped(0) then page=max(1, page-1) end
+  if tapped(1) then page=min(4, page+1) end
+  if tapped(4) then go("title") end
+  dbg_latch()
+end
+
+function howto_draw()
+  if page==1 then
+    draw_card(ex_mon, 54, 28)
+    print("-8", 58, 64, 8)
+    print("hurts", 50, 88, 8)
+  elseif page==2 then
+    draw_card(ex_pot, 28, 32)
+    pal_grey()
+    draw_card(ex_pot2, 72, 32)
+    pal()
+    print("one heal", 42, 88, 11)
+  elseif page==3 then
+    draw_card(ex_wpn, 8, 28)
+    draw_mini(ex_ok, 34, 40)
+    draw_card(ex_no, 78, 16+(scene_t%28))
+    print("at or under", 28, 88, 7)
+  else
+    draw_back(56, 22, 12, 16)
+    print("0", 50, 26, 7)
+    spr(18, 36, 52)
+    pal_grey()
+    spr(18, 72, 52)
+    pal()
+    print("skip once", 40, 88, 7)
+  end
+  draw_dots()
+end
+
+function over_update()
+  if tapped(4) then
+    reset_run()
+    go("play")
+  elseif tapped(5) then
+    go("title")
+  end
+  dbg_latch()
+end
+
+function over_draw()
+  local won=g.phase=="win"
+  local col=8
+  if won then col=11 end
+  draw_hp()
+  if won then
+    for i=0,5 do
+      local a=scene_t/40+i/6
+      pset(64+cos(a)*22, 58+sin(a)*10, 10)
+      pset(64+cos(a+0.02)*14, 58+sin(a)*6, 7)
+    end
+  else
+    local drop=min(scene_t*3, 70)
+    for i=1,4 do
+      local c=g.room[i]
+      if c then
+        draw_card(c, card_x(i), 24+drop)
+      end
+    end
+    if g.weapon then
+      draw_card(g.weapon.card, 2, 64+drop)
+    end
+  end
+  print(g.score, 52, 48, col)
+  if won and g.bonus>0 then
+    print("+"..g.bonus, 76, 48, 11)
+  end
+  print("best "..best, 40, 64, 10)
+  draw_prompts("again", "title")
+end
+
+function _update()
+  scene_t+=1
+  if scene=="title" then
+    title_update()
+  elseif scene=="howto" then
+    howto_update()
+  elseif scene=="over" then
+    over_update()
+  else
+    play_update()
+  end
+end
+
+function _draw()
+  cls(0)
+  if scene=="title" then
+    title_draw()
+  elseif scene=="howto" then
+    howto_draw()
+  elseif scene=="over" then
+    over_draw()
+  else
+    play_draw()
+  end
+end
+
