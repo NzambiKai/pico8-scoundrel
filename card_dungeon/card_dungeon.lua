@@ -9,6 +9,7 @@
 -- scene          "title" | "howto" | "play" | "over". rules do not read this.
 -- best           best finished score, or nil. rules do not read this.
 -- g.hp           current health. max is g.max_hp (20). can drop below 0 on the killing blow.
+-- hp_show        displayed health. the draw layer eases it toward g.hp. rules do not read it.
 -- g.score        set when the run ends
 -- g.bonus        potion added to a winning score
 -- g.penalty      monster value subtracted from a losing score
@@ -445,6 +446,10 @@ dbg_btn=0
 dbg_was={}
 anims={}
 anim_t=0
+hp_show=20
+hp_step=0
+hp_sw=0
+hp_sw_d=0
 scene="play"
 scene_t=0
 page=1
@@ -512,6 +517,7 @@ function reset_run()
   dbg_btn=0
   anims={}
   anim_t=0
+  hp_snap()
   if #g.dealt>0 then
     anim_add({k="deal", cards=g.dealt, d=8+(#g.dealt-1)*3})
   end
@@ -585,6 +591,7 @@ function play_update()
     if tapped(5) then
       anims={}
       anim_t=0
+      hp_snap()
     else
       anim_t+=1
       if anim_t>anims[1].d then
@@ -682,6 +689,8 @@ end
 -- card art is one 8x8 sprite. 001 heal, 003 weapon, 005 monster.
 -- 007 is the barehanded sword, the weapon sprite with a red slash.
 bare_spr=7
+fist_x=96
+fist_y=64
 
 function rank_glyph(r)
   return tostr(r)
@@ -774,14 +783,70 @@ function in_deal(slot)
   return false
 end
 
-function draw_hp()
-  local v=g.hp
-  local s=anims[1]
-  if s and s.a~=nil then
-    local t=anim_t/s.d
-    if t>1 then t=1 end
-    v=s.a+(s.b-s.a)*t
+function hp_snap()
+  hp_show=g.hp
+  hp_step=0
+  hp_sw=0
+  hp_sw_d=0
+end
+
+function hp_toward()
+  if hp_show==g.hp then
+    hp_step=0
+    return
   end
+  hp_step+=1
+  if hp_step<2 then return end
+  hp_step=0
+  if hp_show<g.hp then
+    hp_show+=1
+  else
+    hp_show-=1
+  end
+end
+
+function hp_preview()
+  if g.phase=="fight" then
+    local p=preview_fight(dbg_pick==1)
+    if not p then return 0 end
+    return -p.damage
+  end
+  if g.phase~="play" or dbg_focus~="cards" then return 0 end
+  if in_deal(dbg_i) then return 0 end
+  local p=preview_take(dbg_i)
+  if not p or p.kind~="potion" then return 0 end
+  return p.healed
+end
+
+function hp_swept(d, v)
+  if d~=hp_sw_d then
+    hp_sw_d=d
+    hp_sw=0
+  end
+  local n=d
+  if d<0 then n=min(-d, max(v, 0)) end
+  if n<=0 then return 0 end
+  local t=hp_sw
+  hp_sw+=1
+  if hp_sw>=n*3+20 then hp_sw=0 end
+  local swept=flr(t/3)
+  if swept>n then swept=n end
+  return swept
+end
+
+function draw_hp()
+  hp_toward()
+  local v=hp_show
+  local d=0
+  if v==g.hp then d=hp_preview() end
+  local swept=0
+  if d==0 then
+    hp_sw=0
+    hp_sw_d=0
+  else
+    swept=hp_swept(d, v)
+  end
+  local lethal=d<0 and -d>=v and v>0
   for i=0,19 do
     local f=v-i
     local col=1
@@ -789,6 +854,12 @@ function draw_hp()
       col=8
     elseif f>0 then
       col=9
+    end
+    if d<0 and swept>0 and f>0 and i>=v-swept then
+      col=0
+      if lethal then col=10 end
+    elseif d>0 and i>=v and i<v+swept then
+      col=11
     end
     rectfill(2+i*4, 2, 4+i*4, 7, col)
   end
@@ -824,12 +895,41 @@ function pal_grey()
 end
 
 function draw_fist(x, y, on)
-  if not on then pal_grey() end
   draw_face(x, y, bare_spr, "0", 7)
-  pal()
   if on then
     rline(x-1, y-1, 22, 30, 10)
   end
+end
+
+function text_x(text, x, w)
+  local tw=#text*4
+  local lx=x+flr((w-tw)/2)
+  if lx<0 then lx=0 end
+  if lx+tw>128 then lx=128-tw end
+  return lx
+end
+
+function draw_text_c(text, x, y, w, col)
+  print(text, text_x(text, x, w), y, col)
+end
+
+function act_word(c)
+  local kind=card_kind(c)
+  if kind=="weapon" then return "equip",7 end
+  if kind=="potion" then
+    if g.potion_used then return "waste",5 end
+    return "drink",11
+  end
+  return "attack",8
+end
+
+function draw_act_labels()
+  if g.phase~="play" or dbg_focus~="cards" then return end
+  local i=dbg_i
+  local c=g.room[i]
+  if not c or in_deal(i) then return end
+  local word,col=act_word(c)
+  draw_text_c(word, card_x(i), 50, 20, col)
 end
 
 function draw_weapon()
@@ -916,8 +1016,11 @@ function play_draw()
 
   draw_weapon()
   if g.phase=="fight" then
-    draw_fist(96, 64, dbg_pick==0)
+    draw_fist(fist_x, fist_y, dbg_pick==0)
+  else
+    draw_card_slot(fist_x, fist_y)
   end
+  draw_act_labels()
   draw_anims()
 
   local mx, my=stat(32), stat(33)
