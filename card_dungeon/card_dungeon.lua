@@ -848,20 +848,24 @@ function draw_hp()
   end
   local lethal=d<0 and -d>=v and v>0
   for i=0,19 do
+    local x=2+i*4
+    rectfill(x, 2, x+2, 7, 1)
     local f=v-i
-    local col=1
+    local col=nil
     if f>=1 then
       col=8
     elseif f>0 then
       col=9
     end
     if d<0 and swept>0 and f>0 and i>=v-swept then
-      col=0
+      col=nil
       if lethal then col=10 end
     elseif d>0 and i>=v and i<v+swept then
       col=11
     end
-    rectfill(2+i*4, 2, 4+i*4, 7, col)
+    if col then
+      rectfill(x, 2, x+2, 7, col)
+    end
   end
   print("hp "..flr(v).."/20", 2, 9, 7)
 end
