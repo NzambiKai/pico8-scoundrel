@@ -733,8 +733,18 @@ function card_x(i)
   return 12+(i-1)*28
 end
 
+slot_col=5
+
 function draw_card_slot(x, y)
-  rline(x, y, 20, 28, 5)
+  rline(x, y, 20, 28, slot_col)
+end
+
+function draw_slots()
+  for i=1,4 do
+    draw_card_slot(card_x(i), 20)
+  end
+  draw_card_slot(2, 64)
+  draw_card_slot(fist_x, fist_y)
 end
 
 -- 20x28 is 5:7, the poker-card ratio.
@@ -849,7 +859,7 @@ function draw_hp()
   local lethal=d<0 and -d>=v and v>0
   for i=0,19 do
     local x=2+i*4
-    rectfill(x, 2, x+2, 7, 1)
+    rectfill(x, 2, x+2, 7, slot_col)
     local f=v-i
     local col=nil
     if f>=1 then
@@ -858,7 +868,7 @@ function draw_hp()
       col=9
     end
     if d<0 and swept>0 and f>0 and i>=v-swept then
-      col=nil
+      col=7
       if lethal then col=10 end
     elseif d>0 and i>=v and i<v+swept then
       col=11
@@ -939,10 +949,7 @@ end
 function draw_weapon()
   local top=anims[1]
   if top and top.k=="slide" then return end
-  if not g.weapon then
-    draw_card_slot(2, 64)
-    return
-  end
+  if not g.weapon then return end
   local dim=false
   if g.phase=="fight" then
     dim=not can_weapon(g.room[g.pending])
@@ -997,6 +1004,7 @@ function play_draw()
   local ds=tostr(#g.dungeon)
   print(ds, 100-#ds*4, 6, 7)
   draw_back(104, 1, 12, 16)
+  draw_slots()
 
   local cy=20
   for i=1,4 do
@@ -1013,16 +1021,12 @@ function play_draw()
         raised=true
       end
       draw_card(c, x, cy, border, raised)
-    elseif not c then
-      draw_card_slot(x, cy)
     end
   end
 
   draw_weapon()
   if g.phase=="fight" then
     draw_fist(fist_x, fist_y, dbg_pick==0)
-  else
-    draw_card_slot(fist_x, fist_y)
   end
   draw_act_labels()
   draw_anims()

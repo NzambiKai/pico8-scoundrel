@@ -12,7 +12,7 @@ Game code is PICO-8 Lua in `card_dungeon/card_dungeon.lua`. `card_dungeon.p8` in
 
 Follow the file header. `g` and the `act_*` functions are the rules and state. Drawing and input read `g` and call those functions. They do not own the rules. Keep that split.
 
-`scene` is `title`, `howto`, `play`, or `over`. Each scene has its own update and draw. `g.phase` stays `play`, `fight`, `win`, or `dead`, and only the play and over scenes read it. `best` is the best finished score, saved with `cartdata("nzambikai_scoundrel")`. The rules do not read `scene` or `best`. The play scene draws a short action word under the highlighted room card, and keeps the barehanded card beside the weapon. `hp_show` is display health. The draw layer steps it toward `g.hp`. A fight or a highlighted potion sweeps that preview on the bar. The rules do not read `hp_show`.
+`scene` is `title`, `howto`, `play`, or `over`. Each scene has its own update and draw. `g.phase` stays `play`, `fight`, `win`, or `dead`, and only the play and over scenes read it. `best` is the best finished score, saved with `cartdata("nzambikai_scoundrel")`. The rules do not read `scene` or `best`. The play scene draws the room, weapon, and barehanded slot outlines under the cards, a short action word under the highlighted room card, and keeps the barehanded card beside the weapon. `hp_show` is display health. The draw layer steps it toward `g.hp`. A fight or a highlighted potion sweeps that preview on the bar. The rules do not read `hp_show`.
 
 Do not edit the `__gfx__` data in the `.p8` by hand unless asked.
 
