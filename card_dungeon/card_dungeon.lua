@@ -682,6 +682,8 @@ end
 -- card art is one 8x8 sprite. 001 heal, 003 weapon, 005 monster.
 -- 007 is the barehanded sword, the weapon sprite with a red slash.
 bare_spr=7
+fist_x=96
+fist_y=64
 
 function rank_glyph(r)
   return tostr(r)
@@ -832,6 +834,60 @@ function draw_fist(x, y, on)
   end
 end
 
+function text_x(text, x, w)
+  local tw=#text*4
+  local lx=x+flr((w-tw)/2)
+  if lx<0 then lx=0 end
+  if lx+tw>128 then lx=128-tw end
+  return lx
+end
+
+function draw_text_c(text, x, y, w, col)
+  print(text, text_x(text, x, w), y, col)
+end
+
+function act_word(c)
+  local kind=card_kind(c)
+  if kind=="weapon" then return "equip",7,5 end
+  if kind=="potion" then
+    if g.potion_used then return "waste",5,5 end
+    return "drink",11,3
+  end
+  return "attack",8,2
+end
+
+function draw_act_labels()
+  if g.phase~="play" then return end
+  for i=1,4 do
+    local c=g.room[i]
+    if c and not in_deal(i) then
+      local word,on,off=act_word(c)
+      local col=off
+      if dbg_focus=="cards" and dbg_i==i then col=on end
+      draw_text_c(word, card_x(i), 50, 20, col)
+    end
+  end
+end
+
+function hit_word(name, dmg)
+  return name.." -"..dmg
+end
+
+function draw_fight_labels()
+  if g.phase~="fight" then return end
+  local mon=g.room[g.pending]
+  if not mon then return end
+  if g.weapon then
+    local col=5
+    if dbg_pick==1 and can_weapon(mon) then col=7 end
+    local word=hit_word("sword", fight_damage(mon, true))
+    draw_text_c(word, 2, 94, 20, col)
+  end
+  local col=5
+  if dbg_pick==0 then col=7 end
+  draw_text_c(hit_word("bare", fight_damage(mon, false)), fist_x, 94, 20, col)
+end
+
 function draw_weapon()
   local top=anims[1]
   if top and top.k=="slide" then return end
@@ -915,9 +971,9 @@ function play_draw()
   end
 
   draw_weapon()
-  if g.phase=="fight" then
-    draw_fist(96, 64, dbg_pick==0)
-  end
+  draw_fist(fist_x, fist_y, g.phase=="fight" and dbg_pick==0)
+  draw_act_labels()
+  draw_fight_labels()
   draw_anims()
 
   local mx, my=stat(32), stat(33)
