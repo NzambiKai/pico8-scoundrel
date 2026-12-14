@@ -330,10 +330,10 @@ local function avoid_and_input()
   anims = {{k = "pip", d = 5}, {k = "pip", d = 5}}
   anim_t = 0
   dbg_was = {}
-  held[5] = true
+  held[btn_ok] = true
   _update()
   eq(#anims, 0, "x skips the queue")
-  held[5] = false
+  held[btn_ok] = false
   anims = {}
 end
 

@@ -425,6 +425,10 @@ function dbg_latch()
   end
 end
 
+-- x confirms. z goes back. the rules do not read these.
+btn_ok=5
+btn_back=4
+
 function tapped(i)
   return btn(i) and not dbg_was[i]
 end
@@ -577,7 +581,7 @@ end
 
 function play_update()
   if #anims>0 then
-    if tapped(5) then
+    if tapped(btn_ok) then
       anims={}
       anim_t=0
       hp_snap()
@@ -623,12 +627,12 @@ function play_update()
       dbg_pick=1-dbg_pick
       blip(snd.tick)
     end
-    if tapped(5) then
+    if tapped(btn_ok) then
       act_fight(dbg_pick==1)
       dbg_aim=nil
       dbg_pick=0
       anim_from(g.last)
-    elseif tapped(4) then
+    elseif tapped(btn_back) then
       act_cancel()
       dbg_aim=nil
       dbg_pick=0
@@ -644,7 +648,7 @@ function play_update()
     elseif tapped(0) or tapped(1) then
       dbg_btn=1-dbg_btn
       blip(snd.tick)
-    elseif tapped(5) then
+    elseif tapped(btn_ok) then
       press_focused_button()
     end
     dbg_latch()
@@ -668,7 +672,7 @@ function play_update()
   end
   if tapped(0) then dbg_move(-1) end
   if tapped(1) then dbg_move(1) end
-  if tapped(5) then
+  if tapped(btn_ok) then
     act_take(dbg_i)
     anim_from(g.last)
   end
@@ -1101,25 +1105,27 @@ function draw_banner(s, y, col)
   draw_word(s, x, y, col)
 end
 
-function draw_prompts(a, b)
-  print("z/\142 "..a, 8, 110, 7)
-  print("x/\151 "..b, 8, 118, 6)
+function draw_prompts(ok, back)
+  print("x/\151 "..ok, 8, 110, 7)
+  print("z/\142 "..back, 8, 118, 6)
 end
 
-function draw_dots()
-  for i=1,4 do
+function draw_dots(n)
+  local x0=64-n*4
+  for i=1,n do
     local c=5
     if i==page then c=7 end
-    rectfill(46+i*8, 102, 49+i*8, 105, c)
+    local x=x0+(i-1)*8
+    rectfill(x, 94, x+3, 97, c)
   end
 end
 
 function title_update()
-  if tapped(4) then
+  if tapped(btn_ok) then
     blip(snd.ok)
     reset_run()
     go("play")
-  elseif tapped(5) then
+  elseif tapped(btn_back) then
     blip(snd.ok)
     page=1
     go("howto")
@@ -1142,55 +1148,91 @@ function title_draw()
   draw_prompts("start", "how to")
 end
 
+tip={
+  {"a monster hurts","you by its value."},
+  {"a weapon reduces damage.","then only equal or lower","than its last kill."},
+  {"a bare hand takes","the full value."},
+  {"one potion heals.","the next is wasted."},
+  {"skip a room once.","not two in a row."},
+  {"clear the dungeon to win."},
+}
+
+function draw_tip(y)
+  local t=tip[page]
+  for i=1,#t do
+    local s=t[i]
+    print(s, flr((128-#s*4)/2), y+(i-1)*8, 7)
+  end
+end
+
 function howto_update()
-  if tapped(0) and page>1 then
+  local n=#tip
+  if tapped(btn_back) then
+    if page>1 then
+      page-=1
+      blip(snd.tick)
+    else
+      blip(snd.ok)
+      go("title")
+    end
+  elseif tapped(0) and page>1 then
     page-=1
     blip(snd.tick)
-  end
-  if tapped(1) and page<4 then
+  elseif tapped(btn_ok) then
+    if page<n then
+      page+=1
+      blip(snd.tick)
+    else
+      blip(snd.ok)
+      reset_run()
+      go("play")
+    end
+  elseif tapped(1) and page<n then
     page+=1
     blip(snd.tick)
-  end
-  if tapped(4) then
-    blip(snd.ok)
-    go("title")
   end
   dbg_latch()
 end
 
 function howto_draw()
   if page==1 then
-    draw_card(ex_mon, 54, 28)
-    print("-8", 58, 64, 8)
-    print("hurts", 50, 88, 8)
+    draw_card(ex_mon, 54, 12)
+    print("-8", 60, 44, 8)
   elseif page==2 then
-    draw_card(ex_pot, 28, 32)
-    pal_grey()
-    draw_card(ex_pot2, 72, 32)
-    pal()
-    print("one heal", 42, 88, 11)
+    draw_card(ex_wpn, 8, 14)
+    draw_mini(ex_ok, 34, 22)
+    draw_card(ex_no, 78, 12+(scene_t%14))
   elseif page==3 then
-    draw_card(ex_wpn, 8, 28)
-    draw_mini(ex_ok, 34, 40)
-    draw_card(ex_no, 78, 16+(scene_t%28))
-    print("at or under", 28, 88, 7)
-  else
-    draw_back(56, 22, 12, 16)
-    print("0", 50, 26, 7)
-    spr(18, 36, 52)
+    draw_card(ex_mon, 28, 14)
+    draw_fist(80, 14, true)
+  elseif page==4 then
+    draw_card(ex_pot, 28, 14)
     pal_grey()
-    spr(18, 72, 52)
+    draw_card(ex_pot2, 80, 14)
     pal()
-    print("skip once", 40, 88, 7)
+  elseif page==5 then
+    draw_back(58, 14, 12, 16)
+    print("0", 46, 18, 7)
+    spr(18, 36, 40)
+    pal_grey()
+    spr(18, 76, 40)
+    pal()
+  else
+    draw_back(58, 18, 12, 16)
+    print("0", 46, 22, 7)
   end
-  draw_dots()
+  draw_tip(64)
+  draw_dots(#tip)
+  local ok="next"
+  if page==#tip then ok="start" end
+  draw_prompts(ok, "back")
 end
 
 function over_update()
-  if tapped(4) then
+  if tapped(btn_ok) then
     reset_run()
     go("play")
-  elseif tapped(5) then
+  elseif tapped(btn_back) then
     go("title")
   end
   dbg_latch()
