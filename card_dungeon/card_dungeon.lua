@@ -13,9 +13,9 @@
 -- g.penalty_n    how many dungeon monsters were subtracted
 -- g.dungeon      face-down deck. [1] is the next card drawn.
 -- g.room         four slots. a slot is a card or nil. the leftover card stays in its slot.
--- g.weapon       nil, or {card, power}. power is the points left on the card.
+-- g.weapon       nil, or {card, slain}. slain is the stack. the last monster is the limit.
 -- g.discard
--- g.can_avoid    false after a run, until the next room is finished
+-- g.can_avoid    false after an avoid, until the next room is finished
 -- g.potion_used  a second potion in this room heals nothing
 -- g.must_clear   the deck could not fill 4 cards. resolve every card. no avoid.
 -- g.pending      room slot of the monster you are aiming at
@@ -24,7 +24,6 @@
 -- g.last         result of the last act_* call. ok, kind, phase, score, dealt, and kind-specific fields.
 -- g.dealt        cards just drawn: {slot, card}
 -- g.err          reason string when the last call was illegal
--- g.log          short lines for the debug table
 --
 -- calls
 --   new_game(seed, deck)     seed is optional. deck, if passed, is used as-is ([1] draws first).
@@ -33,21 +32,25 @@
 --   act_fight(use_weapon)    true uses the weapon, false is barehanded.
 --   act_cancel()             back out of a monster before the blow.
 --   act_avoid()              only a fresh room of 4, and never two rooms in a row.
+--   act_forfeit()            end the run now. same score as dying.
 --   can_act_take(slot) can_act_fight(use_weapon) can_act_avoid()
 --   can_weapon(mon) fight_damage(mon, use_weapon)
 --   preview_take(slot) preview_fight(use_weapon)
---   card_kind(c) card_label(c) rank_label(r) room_count() remaining_monsters()
+--   card_kind(c) room_count() remaining_monsters()
 --
 -- rules worth naming
---   a weapon blocks its current points. you take max(0, monster - points).
---   points left are weapon - monster. the card's number becomes that value.
---   at 0 or below, the weapon is discarded and leaves your hand.
---   barehanded is always allowed, and it does not change the weapon.
---   equipping discards the old weapon.
+--   a weapon blocks its printed rank. you take max(0, monster - rank).
+--   the slain monster is stacked on the weapon. the rank does not change.
+--   next, the weapon can fight a monster whose rank is <= the last one it slew.
+--   a fresh weapon (empty stack) can fight any monster.
+--   if the monster is too strong, the weapon stays equipped. fight barehanded.
+--   barehanded is always allowed, and it does not change the weapon or the stack.
+--   equipping discards the old weapon and every monster stacked on it.
 --   one potion heals per room, capped at 20. the next one in that room is discarded.
 --   avoid puts slots 1..4 on the bottom of the dungeon, so slot 1 is drawn first later.
---   the run ends at 0 health. the killing monster is discarded and is not in the penalty.
+--   the run ends at 0 health. the killing monster is not in the penalty.
 --   the penalty is the monsters still in the face-down dungeon.
+--   giving up uses that same penalty. face-up room cards are not counted.
 --   a win scores your health. if that health is 20 and the last resolved card was a
 --   potion, the potion's full rank is added on top.
 
@@ -64,22 +67,6 @@ function card_kind(c)
   if c.suit==suit_h then return "potion" end
   if c.suit==suit_d then return "weapon" end
   return "monster"
-end
-
-function rank_label(r)
-  if r<=10 then return tostr(r) end
-  if r==11 then return "j" end
-  if r==12 then return "q" end
-  if r==13 then return "k" end
-  return "a"
-end
-
-function card_label(c)
-  local sn="s"
-  if c.suit==suit_h then sn="h"
-  elseif c.suit==suit_c then sn="c"
-  elseif c.suit==suit_d then sn="d" end
-  return rank_label(c.rank)..sn
 end
 
 function shuffle(t)
@@ -113,11 +100,11 @@ function discard(c)
   add(g.discard, c)
 end
 
-function note(s)
-  if not g.log then return end
-  add(g.log, s)
-  while #g.log>4 do
-    deli(g.log, 1)
+function discard_weapon(w)
+  if not w then return end
+  discard(w.card)
+  for c in all(w.slain) do
+    discard(c)
   end
 end
 
@@ -139,12 +126,15 @@ end
 
 function can_weapon(mon)
   if not g.weapon or not mon then return false end
-  return g.weapon.power>0
+  local s=g.weapon.slain
+  local n=#s
+  if n==0 then return true end
+  return mon.rank<=s[n].rank
 end
 
 function fight_damage(mon, use_weapon)
   if use_weapon then
-    return max(0, mon.rank-g.weapon.power)
+    return max(0, mon.rank-g.weapon.card.rank)
   end
   return mon.rank
 end
@@ -191,7 +181,7 @@ function preview_take(slot)
   end
   local weapon_damage=nil
   if can_weapon(c) then
-    weapon_damage=max(0, c.rank-g.weapon.power)
+    weapon_damage=max(0, c.rank-g.weapon.card.rank)
   end
   return {
     kind=kind,
@@ -219,7 +209,6 @@ function win()
   g.bonus=bonus
   g.score=g.hp+bonus
   g.phase="win"
-  note("win "..tostr(g.score))
 end
 
 function die()
@@ -228,7 +217,6 @@ function die()
   g.penalty=v
   g.score=g.hp-v
   g.phase="dead"
-  note("dead "..tostr(g.score))
 end
 
 function fill_room()
@@ -292,7 +280,6 @@ function new_game(seed, deck)
     last=nil,
     dealt={},
     err=nil,
-    log={},
   }
   if deck then
     g.dungeon=deck
@@ -325,7 +312,6 @@ function act_avoid()
     end
   end
   g.can_avoid=false
-  note("avoid")
   fill_room()
   return succeed({kind="avoid", cards=cards})
 end
@@ -338,7 +324,6 @@ function act_take(slot)
   if kind=="monster" then
     g.phase="fight"
     g.pending=slot
-    note("aim "..card_label(c))
     return succeed({kind="aim", card=c, slot=slot})
   end
   g.room[slot]=nil
@@ -347,10 +332,9 @@ function act_take(slot)
   if kind=="weapon" then
     local old=g.weapon
     if old then
-      discard(old.card)
+      discard_weapon(old)
     end
-    g.weapon={card=c, power=c.rank}
-    note("equip "..card_label(c))
+    g.weapon={card=c, slain={}}
     ev={
       kind="equip",
       card=c,
@@ -366,11 +350,6 @@ function act_take(slot)
       g.potion_used=true
     end
     discard(c)
-    if wasted then
-      note("potion "..card_label(c).." wasted")
-    else
-      note("potion "..card_label(c).." +"..tostr(healed))
-    end
     ev={
       kind="potion",
       card=c,
@@ -397,22 +376,10 @@ function act_fight(use_weapon)
   g.room[slot]=nil
   g.pending=nil
   g.last_card=c
-  local left=nil
   if use_weapon then
-    left=g.weapon.power-c.rank
-    discard(c)
-    if left>0 then
-      g.weapon.power=left
-      note("fight "..card_label(c).." wpn "..tostr(left))
-    else
-      discard(g.weapon.card)
-      g.weapon=nil
-      left=0
-      note("fight "..card_label(c).." wpn broke")
-    end
+    add(g.weapon.slain, c)
   else
     discard(c)
-    note("fight "..card_label(c).." bare -"..tostr(dmg))
   end
   g.phase="play"
   after_resolve()
@@ -421,7 +388,6 @@ function act_fight(use_weapon)
     card=c,
     use_weapon=use_weapon and true or false,
     damage=dmg,
-    left=left,
     slot=slot,
   })
 end
@@ -431,12 +397,25 @@ function act_cancel()
   g.dealt={}
   g.phase="play"
   g.pending=nil
-  note("cancel")
   return succeed({kind="cancel"})
 end
 
--- debug table. replace _init's cursor setup, _update, and _draw
--- when the real screens exist. the rules above do not call these.
+function act_forfeit()
+  if g.phase=="win" or g.phase=="dead" then
+    return fail("forfeit", "over")
+  end
+  g.dealt={}
+  if g.phase=="fight" then
+    g.pending=nil
+    g.phase="play"
+  end
+  die()
+  return succeed({kind="forfeit"})
+end
+
+-- input and presentation. this layer reads g and calls act_*.
+-- anims is a queue of short steps built from g.last.
+-- the rules above do not read anims. x skips the queue.
 
 dbg_i=1
 dbg_pick=0
@@ -444,6 +423,8 @@ dbg_aim=nil
 dbg_focus="cards"
 dbg_btn=0
 dbg_was={}
+anims={}
+anim_t=0
 
 function dbg_latch()
   for i=0,5 do
@@ -468,19 +449,34 @@ function dbg_move(dir)
   end
 end
 
-function dbg_preview(p)
-  if p.kind=="potion" then
-    if p.wasted then return "potion wasted" end
-    return "heal +"..tostr(p.healed)
+function anim_add(s)
+  add(anims, s)
+end
+
+function anim_from(ev)
+  if not ev or not ev.ok then return end
+  local k=ev.kind
+  if k=="equip" then
+    anim_add({k="slide", c=ev.card, slot=ev.slot, d=10})
+  elseif k=="potion" and ev.healed>0 then
+    anim_add({k="pip", slot=ev.slot, n=ev.healed, a=g.hp-ev.healed, b=g.hp, d=12})
+  elseif k=="fight" then
+    local dur=12
+    if ev.damage==0 then dur=6 end
+    anim_add({
+      k="hit",
+      c=ev.card,
+      slot=ev.slot,
+      n=-ev.damage,
+      wpn=ev.use_weapon,
+      a=g.hp+ev.damage,
+      b=g.hp,
+      d=dur,
+    })
   end
-  if p.kind=="weapon" then
-    return "equip "..card_label(p.card)
+  if ev.dealt and #ev.dealt>0 then
+    anim_add({k="deal", cards=ev.dealt, d=8+(#ev.dealt-1)*3})
   end
-  local s="bare -"..tostr(p.bare_damage)
-  if p.weapon_damage~=nil then
-    s=s.."  wpn -"..tostr(p.weapon_damage)
-  end
-  return s
 end
 
 function reset_run()
@@ -490,6 +486,11 @@ function reset_run()
   dbg_aim=nil
   dbg_focus="cards"
   dbg_btn=0
+  anims={}
+  anim_t=0
+  if #g.dealt>0 then
+    anim_add({k="deal", cards=g.dealt, d=8+(#g.dealt-1)*3})
+  end
 end
 
 function focus_buttons()
@@ -506,23 +507,21 @@ function press_focused_button()
     if can_act_avoid() then
       act_avoid()
       dbg_focus="cards"
+      anim_from(g.last)
     end
     return
   end
-  give_up()
+  end_or_forfeit()
 end
 
-function give_up()
+function end_or_forfeit()
   if g.phase=="win" or g.phase=="dead" then
     reset_run()
     return
   end
-  if g.phase=="fight" then
-    g.pending=nil
-    g.phase="play"
-    dbg_aim=nil
-  end
-  die()
+  dbg_aim=nil
+  act_forfeit()
+  anim_from(g.last)
 end
 
 function skip_box()
@@ -553,18 +552,60 @@ function _init()
 end
 
 function _update()
+  if #anims>0 then
+    if tapped(5) then
+      anims={}
+      anim_t=0
+    else
+      anim_t+=1
+      if anim_t>anims[1].d then
+        deli(anims, 1)
+        anim_t=0
+      end
+    end
+    dbg_latch()
+    return
+  end
+
   local click=mouse_click()
   local mx, my=stat(32), stat(33)
   if click and in_box(mx, my, quit_box()) then
     dbg_focus="buttons"
     dbg_btn=1
-    give_up()
+    end_or_forfeit()
     dbg_latch()
     return
   end
   if click and in_box(mx, my, skip_box()) and can_act_avoid() then
     act_avoid()
     dbg_focus="cards"
+    anim_from(g.last)
+    dbg_latch()
+    return
+  end
+
+  -- fight owns the buttons. down must not fall through to give-up.
+  if g.phase=="fight" then
+    local c=g.room[g.pending]
+    local can_w=can_weapon(c)
+    if dbg_aim~=g.pending then
+      dbg_aim=g.pending
+      dbg_pick=can_w and 1 or 0
+    end
+    if not can_w then dbg_pick=0 end
+    if can_w and (tapped(0) or tapped(1)) then
+      dbg_pick=1-dbg_pick
+    end
+    if tapped(5) then
+      act_fight(dbg_pick==1)
+      dbg_aim=nil
+      dbg_pick=0
+      anim_from(g.last)
+    elseif tapped(4) then
+      act_cancel()
+      dbg_aim=nil
+      dbg_pick=0
+    end
     dbg_latch()
     return
   end
@@ -580,11 +621,6 @@ function _update()
       else
         press_focused_button()
       end
-    elseif g.phase=="fight" and tapped(4) then
-      act_cancel()
-      dbg_aim=nil
-      dbg_pick=0
-      dbg_focus="cards"
     end
     dbg_latch()
     return
@@ -602,30 +638,6 @@ function _update()
     return
   end
 
-  if g.phase=="fight" then
-    local c=g.room[g.pending]
-    local can_w=can_weapon(c)
-    if dbg_aim~=g.pending then
-      dbg_aim=g.pending
-      dbg_pick=can_w and 1 or 0
-    end
-    if not can_w then dbg_pick=0 end
-    if can_w and (tapped(0) or tapped(1)) then
-      dbg_pick=1-dbg_pick
-    end
-    if tapped(5) then
-      act_fight(dbg_pick==1)
-      dbg_aim=nil
-      dbg_pick=0
-    elseif tapped(4) then
-      act_cancel()
-      dbg_aim=nil
-      dbg_pick=0
-    end
-    dbg_latch()
-    return
-  end
-
   if not g.room[dbg_i] then
     for i=1,4 do
       if g.room[i] then
@@ -636,7 +648,10 @@ function _update()
   end
   if tapped(0) then dbg_move(-1) end
   if tapped(1) then dbg_move(1) end
-  if tapped(5) then act_take(dbg_i) end
+  if tapped(5) then
+    act_take(dbg_i)
+    anim_from(g.last)
+  end
   dbg_latch()
 end
 
@@ -691,26 +706,21 @@ function draw_card_slot(x, y)
   rline(x, y, 20, 28, 5)
 end
 
-function draw_card(c, x, y, border, raised, value)
+function draw_card(c, x, y, border, raised)
   if raised then y-=2 end
-  local n=c.rank
-  if value~=nil then n=value end
   -- 20x28 is 5:7, the poker-card ratio
   rrect(x, y, 20, 28, 2)
   rectfill(x+6, y+13, x+13, y+20, 2)
   spr(card_sprite(c), x+6, y+13)
-  local label=rank_glyph(n)
   local col=7
   local kind=card_kind(c)
   if kind=="monster" then
-    label="-"..tostr(n)
     col=8
   elseif kind=="potion" then
-    label="+"..tostr(n)
     col=11
   end
-  print(label, x+2, y+2, col)
-  if raised then
+  print(rank_glyph(c.rank), x+2, y+2, col)
+  if border then
     rline(x-1, y-1, 22, 30, border)
   end
 end
@@ -722,10 +732,136 @@ function draw_back(x, y, w, h)
   draw_diamond(x+flr(w/2), y+flr(h/2), 2, 12)
 end
 
+function lerp(a, b, t)
+  return a+(b-a)*t
+end
+
+function in_deal(slot)
+  for a=1,#anims do
+    local s=anims[a]
+    if s.k=="deal" then
+      for i=1,#s.cards do
+        if s.cards[i].slot==slot then return true end
+      end
+    end
+  end
+  return false
+end
+
+function draw_hp()
+  local v=g.hp
+  local s=anims[1]
+  if s and s.a~=nil then
+    local t=anim_t/s.d
+    if t>1 then t=1 end
+    v=s.a+(s.b-s.a)*t
+  end
+  for i=0,19 do
+    local f=v-i
+    local col=1
+    if f>=1 then
+      col=8
+    elseif f>0 then
+      col=9
+    end
+    rectfill(2+i*4, 2, 4+i*4, 7, col)
+  end
+end
+
+function draw_mini(c, x, y)
+  rectfill(x, y, x+11, y+15, 2)
+  rect(x, y, x+11, y+15, 8)
+  print(rank_glyph(c.rank), x+2, y+4, 8)
+end
+
+function slain_x(i)
+  local n=#g.weapon.slain
+  local first=max(1, n-4)
+  return 28+(i-first)*9
+end
+
+function draw_slain(hide_top)
+  local s=g.weapon.slain
+  local n=#s
+  if n==0 then return end
+  local first=max(1, n-4)
+  for i=first,n do
+    if not (hide_top and i==n) then
+      draw_mini(s[i], slain_x(i), 68)
+    end
+  end
+end
+
+function draw_fist(x, y, on)
+  local c=on and 7 or 5
+  rectfill(x+4, y+8, x+15, y+20, c)
+  rectfill(x+5, y+4, x+8, y+12, c)
+  rectfill(x+9, y+3, x+12, y+12, c)
+  rectfill(x+13, y+6, x+16, y+12, c)
+  if on then
+    rline(x-1, y-1, 22, 30, 10)
+  end
+end
+
+function draw_weapon()
+  local top=anims[1]
+  if top and top.k=="slide" then return end
+  if not g.weapon then
+    draw_card_slot(2, 64)
+    return
+  end
+  local dim=false
+  if g.phase=="fight" then
+    dim=not can_weapon(g.room[g.pending])
+  end
+  local border=nil
+  if g.phase=="fight" and dbg_pick==1 and not dim then
+    border=10
+  end
+  if dim then
+    for i=1,15 do pal(i, 5) end
+  end
+  draw_card(g.weapon.card, 2, 64, border, false)
+  pal()
+  local hide=top and top.k=="hit" and top.wpn
+  draw_slain(hide)
+end
+
+function draw_anims()
+  local s=anims[1]
+  if not s then return end
+  local t=anim_t/s.d
+  if t>1 then t=1 end
+  if s.k=="slide" then
+    draw_card(s.c, lerp(card_x(s.slot), 2, t), lerp(20, 64, t))
+  elseif s.k=="deal" then
+    for i=1,#s.cards do
+      local u=anim_t-(i-1)*3
+      if u>0 then
+        local p=u/8
+        if p>1 then p=1 end
+        local item=s.cards[i]
+        draw_card(item.card, lerp(104, card_x(item.slot), p), lerp(1, 20, p))
+      end
+    end
+  elseif s.k=="hit" or s.k=="pip" then
+    if s.k=="hit" and s.wpn and g.weapon then
+      local n=#g.weapon.slain
+      draw_card(s.c, lerp(card_x(s.slot), slain_x(n), t), lerp(20, 68, t))
+    end
+    if s.n and s.n~=0 then
+      local label=tostr(s.n)
+      if s.n>0 then label="+"..label end
+      local col=8
+      if s.n>0 then col=11 end
+      print(label, card_x(s.slot)+2, 30-anim_t, col)
+    end
+  end
+end
+
 function _draw()
   cls(0)
-  print("hp "..g.hp.."/"..g.max_hp, 2, 4, 8)
-  print("rm "..g.room_n, 52, 4, 6)
+  draw_hp()
   local ds=tostr(#g.dungeon)
   print(ds, 100-#ds*4, 6, 7)
   draw_back(104, 1, 12, 16)
@@ -734,8 +870,8 @@ function _draw()
   for i=1,4 do
     local x=card_x(i)
     local c=g.room[i]
-    if c then
-      local border=1
+    if c and not in_deal(i) then
+      local border=nil
       local raised=false
       if g.phase=="fight" and g.pending==i then
         border=9
@@ -745,82 +881,25 @@ function _draw()
         raised=true
       end
       draw_card(c, x, cy, border, raised)
-    else
+    elseif not c then
       draw_card_slot(x, cy)
     end
   end
 
+  draw_weapon()
   if g.phase=="fight" then
-    local c=g.room[g.pending]
-    local bare=c.rank
-    local using=dbg_pick==1
-    local can_w=can_weapon(c)
-    local wpn_col=using and 7 or 6
-    local bare_col=(not using) and 7 or 6
-    local wtxt="wpn can't"
-    if can_w then
-      local wd=fight_damage(c, true)
-      wtxt=(using and ">" or " ").."wpn -"..wd
-      if using then wtxt=wtxt.." hp"..(g.hp-wd) end
-    end
-    local btxt=((not using) and ">" or " ").."bare -"..bare
-    if not using then btxt=btxt.." hp"..(g.hp-bare) end
-    print(wtxt, 2, 50, can_w and wpn_col or 5)
-    print(btxt, 64, 50, bare_col)
-    print("x strike  <> swap  o back", 2, 56, 6)
-  elseif g.phase=="play" then
-    local c=g.room[dbg_i]
-    if c then
-      local title="ATTACK"
-      local tcol=7
-      local kind=card_kind(c)
-      if kind=="potion" then
-        if g.potion_used then
-          title="DISCARD"
-          tcol=8
-        else
-          title="DRINK"
-        end
-      elseif kind=="weapon" then
-        title="EQUIP"
-      end
-      local tx=card_x(dbg_i)
-      tx+=flr((20-#title*4)/2)
-      print(title, tx, 50, tcol)
-    end
+    draw_fist(96, 64, dbg_pick==0)
   end
+  draw_anims()
 
-  if g.weapon then
-    local wb=10
-    local shown=g.weapon.power
-    if g.phase=="fight" and dbg_pick==1 then
-      local mc=g.room[g.pending]
-      if mc then
-        wb=9
-        shown=max(0, g.weapon.power-mc.rank)
-      end
+  if #anims==0 then
+    if g.phase=="win" then
+      local s="escaped "..g.score
+      if g.bonus>0 then s=s.."  potion +"..g.bonus end
+      print(s, 2, 104, 11)
+    elseif g.phase=="dead" then
+      print("died "..g.score.."  pen "..g.penalty, 2, 104, 8)
     end
-    draw_card(g.weapon.card, 2, 64, wb, false, shown)
-  else
-    draw_card_slot(2, 64)
-  end
-
-  if g.phase=="play" or g.phase=="fight" then
-    local log_y=96
-    local start=#g.log-1
-    if start<1 then start=1 end
-    for i=start,#g.log do
-      print(g.log[i], 2, log_y, 5)
-      log_y+=6
-    end
-  end
-
-  if g.phase=="win" then
-    local s="escaped "..g.score
-    if g.bonus>0 then s=s.."  potion +"..g.bonus end
-    print(s, 2, 104, 11)
-  elseif g.phase=="dead" then
-    print("died "..g.score.."  pen "..g.penalty, 2, 104, 8)
   end
 
   local mx, my=stat(32), stat(33)
