@@ -656,6 +656,8 @@ function _update()
 end
 
 -- card art is one 8x8 sprite. 001 heal, 003 weapon, 005 monster.
+-- 007 is the barehanded sword, the weapon sprite with a red slash.
+bare_spr=7
 
 function rank_glyph(r)
   return tostr(r)
@@ -702,12 +704,19 @@ function draw_card_slot(x, y)
   rline(x, y, 20, 28, 5)
 end
 
-function draw_card(c, x, y, border, raised)
-  if raised then y-=2 end
-  -- 20x28 is 5:7, the poker-card ratio
+-- 20x28 is 5:7, the poker-card ratio.
+function draw_face(x, y, sp, label, col, border)
   rrect(x, y, 20, 28, 2)
   rectfill(x+6, y+13, x+13, y+20, 2)
-  spr(card_sprite(c), x+6, y+13)
+  spr(sp, x+6, y+13)
+  print(label, x+2, y+2, col)
+  if border then
+    rline(x-1, y-1, 22, 30, border)
+  end
+end
+
+function draw_card(c, x, y, border, raised)
+  if raised then y-=2 end
   local col=7
   local kind=card_kind(c)
   if kind=="monster" then
@@ -715,10 +724,7 @@ function draw_card(c, x, y, border, raised)
   elseif kind=="potion" then
     col=11
   end
-  print(rank_glyph(c.rank), x+2, y+2, col)
-  if border then
-    rline(x-1, y-1, 22, 30, border)
-  end
+  draw_face(x, y, card_sprite(c), rank_glyph(c.rank), col, border)
 end
 
 function draw_back(x, y, w, h)
@@ -789,12 +795,14 @@ function draw_slain(hide_top)
   end
 end
 
+function pal_grey()
+  for i=1,15 do pal(i, 5) end
+end
+
 function draw_fist(x, y, on)
-  local c=on and 7 or 5
-  rectfill(x+4, y+8, x+15, y+20, c)
-  rectfill(x+5, y+4, x+8, y+12, c)
-  rectfill(x+9, y+3, x+12, y+12, c)
-  rectfill(x+13, y+6, x+16, y+12, c)
+  if not on then pal_grey() end
+  draw_face(x, y, bare_spr, "0", 7)
+  pal()
   if on then
     rline(x-1, y-1, 22, 30, 10)
   end
@@ -816,7 +824,7 @@ function draw_weapon()
     border=10
   end
   if dim then
-    for i=1,15 do pal(i, 5) end
+    pal_grey()
   end
   draw_card(g.weapon.card, 2, 64, border, false)
   pal()
@@ -904,7 +912,7 @@ function _draw()
   local skip_on=can_act_avoid()
   local skip_key=dbg_focus=="buttons" and dbg_btn==0
   if not skip_on then
-    for i=1,15 do pal(i, 5) end
+    pal_grey()
   end
   spr(18, sx, sy)
   pal()

@@ -21,7 +21,7 @@ The dungeon is 44 cards. Hearts and diamonds are 2–10. Clubs and spades are 2 
 
 These are the PICO-8 buttons. On a keyboard, the arrows move, **X** (also V or M) confirms, and **Z** (also C or N) is the O button.
 
-- **Left / Right** move between the cards in the room. In a fight they swap between the weapon and a fist (barehanded), when the weapon can be used. A weapon that cannot fight that monster is shown dim, and the fist is the only choice.
+- **Left / Right** move between the cards in the room. In a fight they swap between the weapon and a barehanded card marked 0, when the weapon can be used. A weapon that cannot fight that monster is shown dim, and the barehanded card is the only choice. That card stays dim until you select it.
 - **X** takes the highlighted card (drink, equip, or aim a monster), strikes in a fight, skips an animation that is still playing, or starts a new run after you escape or die.
 - **O** backs out of a monster before the blow.
 - **Down**, while you are choosing a card, moves to the skip and give-up icons. It does nothing during a fight. **Left / Right** switches between the icons, **Up** returns to the cards, and **X** presses the highlighted one. Skip avoids the room when that is allowed. Give up ends the run.
