@@ -1113,6 +1113,13 @@ gly={
   r={30,17,30,20,18},
   e={31,16,30,16,31},
   l={16,16,16,16,31},
+  g={15,16,23,17,15},
+  a={14,17,31,17,17},
+  m={17,27,21,17,17},
+  v={17,17,17,10,4},
+  i={31,4,4,4,31},
+  t={31,4,4,4,4},
+  y={17,10,4,4,4},
 }
 
 ex_mon=make_card(suit_s, 8, 0)
@@ -1146,9 +1153,16 @@ end
 
 function draw_word(s, x, y, col)
   for i=1,#s do
-    draw_glyph(gly[sub(s, i, i)], x, y, col)
+    local b=gly[sub(s, i, i)]
+    if b then draw_glyph(b, x, y, col) end
     x+=11
   end
+end
+
+function draw_banner(s, y, col)
+  local x=flr((129-#s*11)/2)
+  draw_word(s, x+1, y+1, 2)
+  draw_word(s, x, y, col)
 end
 
 function draw_prompts(a, b)
@@ -1178,8 +1192,7 @@ function title_update()
 end
 
 function title_draw()
-  draw_word("scoundrel", 16, 19, 2)
-  draw_word("scoundrel", 15, 18, 7)
+  draw_banner("scoundrel", 18, 7)
   for i=1,4 do
     local c=ex_mon
     if i==2 then c=ex_pot
@@ -1252,31 +1265,43 @@ end
 function over_draw()
   local won=g.phase=="win"
   local col=8
-  if won then col=11 end
+  local word="game over"
+  if won then
+    col=10
+    word="victory"
+  end
   draw_hp()
+  draw_banner(word, 20, col)
+  local label=tostr(g.score)
+  local extra=""
+  if won and g.bonus>0 then extra="+"..g.bonus end
+  local w=#label*4
+  if #extra>0 then w+=4+#extra*4 end
+  local sx=flr((128-w)/2)
+  print(label, sx, 36, col)
+  if #extra>0 then
+    print(extra, sx+#label*4+4, 36, 11)
+  end
+  local b="best "..best
+  print(b, flr((128-#b*4)/2), 46, 10)
   if won then
     for i=0,5 do
       local a=scene_t/40+i/6
-      pset(64+cos(a)*22, 58+sin(a)*10, 10)
-      pset(64+cos(a+0.02)*14, 58+sin(a)*6, 7)
+      pset(64+cos(a)*22, 80+sin(a)*10, 10)
+      pset(64+cos(a+0.02)*14, 80+sin(a)*6, 7)
     end
   else
-    local drop=min(scene_t*3, 70)
+    local drop=min(scene_t*3, 36)
     for i=1,4 do
       local c=g.room[i]
       if c then
-        draw_card(c, card_x(i), 24+drop)
+        draw_card(c, card_x(i), 56+drop)
       end
     end
     if g.weapon then
-      draw_card(g.weapon.card, 2, 64+drop)
+      draw_card(g.weapon.card, 2, 72+drop)
     end
   end
-  print(g.score, 52, 48, col)
-  if won and g.bonus>0 then
-    print("+"..g.bonus, 76, 48, 11)
-  end
-  print("best "..best, 40, 64, 10)
   draw_prompts("again", "title")
 end
 
