@@ -776,11 +776,17 @@ function in_deal(slot)
   return false
 end
 
-function hp_preview_loss()
-  if g.phase~="fight" then return 0 end
-  local p=preview_fight(dbg_pick==1)
-  if not p then return 0 end
-  return p.damage
+function hp_preview()
+  if g.phase=="fight" then
+    local p=preview_fight(dbg_pick==1)
+    if not p then return 0 end
+    return -p.damage
+  end
+  if g.phase~="play" or dbg_focus~="cards" then return 0 end
+  if in_deal(dbg_i) then return 0 end
+  local p=preview_take(dbg_i)
+  if not p or p.kind~="potion" then return 0 end
+  return p.healed
 end
 
 function draw_hp()
@@ -791,14 +797,12 @@ function draw_hp()
     if t>1 then t=1 end
     v=s.a+(s.b-s.a)*t
   end
-  local loss=hp_preview_loss()
-  local keep=v-loss
-  if keep<0 then keep=0 end
-  local lethal=loss>=v and v>0
-  local dark=false
-  if loss>0 then
-    dark=flr(time()*30/8)%2==0
+  local d=hp_preview()
+  local dim=false
+  if d~=0 then
+    dim=flr(time()*30/8)%2==0
   end
+  local lethal=d<0 and -d>=v and v>0
   for i=0,19 do
     local f=v-i
     local col=1
@@ -807,12 +811,14 @@ function draw_hp()
     elseif f>0 then
       col=9
     end
-    if loss>0 and f>0 and i>=keep then
-      if dark then
+    if d<0 and f>0 and i>=v+d then
+      if dim then
         col=0
       elseif lethal then
         col=10
       end
+    elseif d>0 and i>=v and i<v+d then
+      if not dim then col=11 end
     end
     rectfill(2+i*4, 2, 4+i*4, 7, col)
   end
