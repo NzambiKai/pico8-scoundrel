@@ -1191,17 +1191,18 @@ function title_update()
   dbg_latch()
 end
 
+function draw_fan(y0, a, b, c, d)
+  local p={a, b, c, d}
+  for i=1,4 do
+    local y=y0+sin(scene_t/90+i/8)*2
+    if i==1 or i==4 then y+=6 end
+    draw_card(p[i], 16+i*16, y)
+  end
+end
+
 function title_draw()
   draw_banner("scoundrel", 18, 7)
-  for i=1,4 do
-    local c=ex_mon
-    if i==2 then c=ex_pot
-    elseif i==3 then c=ex_wpn
-    elseif i==4 then c=ex_no end
-    local y=58+sin(scene_t/90+i/8)*2
-    if i==1 or i==4 then y+=6 end
-    draw_card(c, 16+i*16, y)
-  end
+  draw_fan(58, ex_mon, ex_pot, ex_wpn, ex_no)
   if best~=nil then
     print("best "..best, 44, 100, 10)
   end
@@ -1291,16 +1292,7 @@ function over_draw()
       pset(64+cos(a+0.02)*14, 80+sin(a)*6, 7)
     end
   else
-    local drop=min(scene_t*3, 36)
-    for i=1,4 do
-      local c=g.room[i]
-      if c then
-        draw_card(c, card_x(i), 56+drop)
-      end
-    end
-    if g.weapon then
-      draw_card(g.weapon.card, 2, 72+drop)
-    end
+    draw_fan(64, ex_mon, ex_mon, ex_mon, ex_mon)
   end
   draw_prompts("again", "title")
 end
