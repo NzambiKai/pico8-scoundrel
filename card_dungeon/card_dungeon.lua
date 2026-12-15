@@ -49,6 +49,8 @@
 --   giving up ends the run. face-up room cards stay.
 --   a win is an empty room and an empty dungeon.
 
+version="v0.1 beta"
+
 suit_s=0
 suit_h=1
 suit_c=2
@@ -1077,6 +1079,7 @@ ex_no=make_card(suit_s, 9, 0)
 function go(name)
   scene=name
   scene_t=0
+  if name=="title" then ver_on=false end
 end
 
 function draw_glyph(bits, x, y, col)
@@ -1120,7 +1123,12 @@ function draw_dots(n)
   end
 end
 
+ver_on=false
+
 function title_update()
+  if tapped(3) then
+    ver_on=not ver_on
+  end
   if tapped(btn_ok) then
     blip(snd.ok)
     reset_run()
@@ -1142,10 +1150,16 @@ function draw_fan(y0, a, b, c, d)
   end
 end
 
+function draw_version()
+  if not ver_on then return end
+  print(version, 128-#version*4, 122, 6)
+end
+
 function title_draw()
   draw_banner("scoundrel", 18, 7)
   draw_fan(54, ex_mon, ex_pot, ex_wpn, ex_no)
   draw_prompts("start", "how to")
+  draw_version()
 end
 
 tip={
