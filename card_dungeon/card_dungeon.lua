@@ -17,10 +17,8 @@
 -- g.potion_used  a second potion in this room heals nothing
 -- g.must_clear   the deck could not fill 4 cards. resolve every card. no avoid.
 -- g.pending      room slot of the monster you are aiming at
--- g.room_n
 -- g.last         result of the last act_* call. ok, kind, phase, dealt, and kind-specific fields.
 -- g.dealt        cards just drawn: {slot, card}
--- g.err          reason string when the last call was illegal
 --
 -- calls
 --   new_game(seed, deck)     seed is optional. deck, if passed, is used as-is ([1] draws first).
@@ -94,7 +92,6 @@ function discard_weapon(w)
 end
 
 function fail(kind, err)
-  g.err=err
   g.last={ok=false, kind=kind, err=err}
   return false
 end
@@ -104,7 +101,6 @@ function succeed(ev)
   ev.phase=g.phase
   ev.dealt=g.dealt
   g.last=ev
-  g.err=nil
   return true
 end
 
@@ -156,23 +152,7 @@ function preview_take(slot)
     end
     return {kind=kind, card=c, healed=healed, wasted=wasted}
   end
-  if kind=="weapon" then
-    return {
-      kind=kind,
-      card=c,
-      replaces=g.weapon and g.weapon.card or nil,
-    }
-  end
-  local weapon_damage=nil
-  if can_weapon(c) then
-    weapon_damage=max(0, c.rank-g.weapon.card.rank)
-  end
-  return {
-    kind=kind,
-    card=c,
-    bare_damage=c.rank,
-    weapon_damage=weapon_damage,
-  }
+  return {kind=kind}
 end
 
 function preview_fight(use_weapon)
@@ -210,7 +190,6 @@ function fill_room()
     win()
     return
   end
-  g.room_n+=1
   -- fewer than 4 means the deck is empty. clear what is left.
   g.must_clear=n<4
   g.phase="play"
@@ -245,10 +224,8 @@ function new_game(seed, deck)
     potion_used=false,
     must_clear=false,
     pending=nil,
-    room_n=0,
     last=nil,
     dealt={},
-    err=nil,
   }
   if deck then
     g.dungeon=deck
@@ -271,18 +248,16 @@ end
 function act_avoid()
   if not can_act_avoid() then return fail("avoid", "cannot avoid") end
   g.dealt={}
-  local cards={}
   for i=1,4 do
     local c=g.room[i]
     if c then
       add(g.dungeon, c)
-      add(cards, c)
       g.room[i]=nil
     end
   end
   g.can_avoid=false
   fill_room()
-  return succeed({kind="avoid", cards=cards})
+  return succeed({kind="avoid"})
 end
 
 function act_take(slot)
@@ -306,7 +281,6 @@ function act_take(slot)
     ev={
       kind="equip",
       card=c,
-      replaced=old and old.card or nil,
       slot=slot,
     }
   else
@@ -383,7 +357,7 @@ end
 -- input and presentation. this layer reads g and calls act_*.
 -- anims is a queue of short steps built from g.last.
 -- the rules above do not read anims. x skips the queue.
--- blip() plays one snd.* effect. the rules do not call it.
+-- sfx(snd.*) plays one effect. the rules do not call it.
 -- 0 deal  1 equip  2 drink  3 waste  4 thud  5 crunch
 -- 6 whoosh  7 tick  8 ok  9 dead  10 win
 
@@ -400,10 +374,6 @@ snd={
   dead=9,
   win=10,
 }
-
-function blip(id)
-  sfx(id)
-end
 
 dbg_i=1
 dbg_pick=0
@@ -442,7 +412,7 @@ function dbg_move(dir)
     if i<1 then i=4 end
     if i>4 then i=1 end
     if g.room[i] then
-      if i~=dbg_i then blip(snd.tick) end
+      if i~=dbg_i then sfx(snd.tick) end
       dbg_i=i
       return
     end
@@ -453,12 +423,17 @@ function anim_add(s)
   add(anims, s)
 end
 
+-- queue a deal step: each card flies in 3 frames after the one before.
+function anim_deal(cards)
+  anim_add({k="deal", cards=cards, d=8+(#cards-1)*3})
+end
+
 function anim_run()
   local s=anims[1]
   anim_t+=1
   if s.k=="deal" and (anim_t-1)%3==0 then
     local i=flr((anim_t-1)/3)+1
-    if i<=#s.cards then blip(snd.deal) end
+    if i<=#s.cards then sfx(snd.deal) end
   end
   if anim_t>s.d then
     deli(anims, 1)
@@ -470,16 +445,16 @@ function anim_from(ev)
   if not ev or not ev.ok then return end
   local k=ev.kind
   if k=="equip" then
-    blip(snd.equip)
+    sfx(snd.equip)
     anim_add({k="slide", c=ev.card, slot=ev.slot, d=10})
   elseif k=="potion" then
-    blip(ev.wasted and snd.waste or snd.drink)
+    sfx(ev.wasted and snd.waste or snd.drink)
     if ev.healed>0 then
       anim_add({k="pip", slot=ev.slot, n=ev.healed, a=g.hp-ev.healed, b=g.hp, d=12})
     end
   elseif k=="fight" then
-    if ev.damage>0 then blip(snd.thud) end
-    blip(snd.crunch)
+    if ev.damage>0 then sfx(snd.thud) end
+    sfx(snd.crunch)
     local dur=12
     if ev.damage==0 then dur=6 end
     anim_add({
@@ -493,15 +468,15 @@ function anim_from(ev)
       d=dur,
     })
   elseif k=="avoid" then
-    blip(snd.whoosh)
+    sfx(snd.whoosh)
   end
   if ev.phase=="dead" then
-    blip(snd.dead)
+    sfx(snd.dead)
   elseif ev.phase=="win" then
-    blip(snd.win)
+    sfx(snd.win)
   end
   if ev.dealt and #ev.dealt>0 then
-    anim_add({k="deal", cards=ev.dealt, d=8+(#ev.dealt-1)*3})
+    anim_deal(ev.dealt)
   end
 end
 
@@ -516,7 +491,7 @@ function reset_run()
   anim_t=0
   hp_snap()
   if #g.dealt>0 then
-    anim_add({k="deal", cards=g.dealt, d=8+(#g.dealt-1)*3})
+    anim_deal(g.dealt)
   end
 end
 
@@ -560,6 +535,19 @@ end
 
 function quit_box()
   return 119,119,8,8
+end
+
+-- one hud button: greyed when off, outlined when focused or hovered.
+function draw_hud_button(box, sprite, on, focused)
+  local x, y, w, h=box()
+  if not on then
+    pal_grey()
+  end
+  spr(sprite, x, y)
+  pal()
+  if focused or (on and in_box(stat(32), stat(33), x, y, w, h)) then
+    rline(x-1, y-1, w+2, h+2, 10)
+  end
 end
 
 function in_box(mx, my, x, y, w, h)
@@ -628,7 +616,7 @@ function play_update()
     if not can_w then dbg_pick=0 end
     if can_w and (tapped(0) or tapped(1)) then
       dbg_pick=1-dbg_pick
-      blip(snd.tick)
+      sfx(snd.tick)
     end
     if tapped(btn_ok) then
       act_fight(dbg_pick==1)
@@ -647,10 +635,10 @@ function play_update()
   if dbg_focus=="buttons" then
     if tapped(2) then
       dbg_focus="cards"
-      blip(snd.tick)
+      sfx(snd.tick)
     elseif tapped(0) or tapped(1) then
       dbg_btn=1-dbg_btn
-      blip(snd.tick)
+      sfx(snd.tick)
     elseif tapped(btn_ok) then
       press_focused_button()
     end
@@ -660,7 +648,7 @@ function play_update()
 
   if tapped(3) then
     focus_buttons()
-    blip(snd.tick)
+    sfx(snd.tick)
     dbg_latch()
     return
   end
@@ -687,10 +675,6 @@ end
 bare_spr=7
 fist_x=96
 fist_y=64
-
-function rank_glyph(r)
-  return tostr(r)
-end
 
 function draw_diamond(x, y, r, col)
   for i=-r,r do
@@ -763,7 +747,7 @@ function draw_card(c, x, y, border, raised)
   elseif kind=="potion" then
     col=11
   end
-  draw_face(x, y, card_sprite(c), rank_glyph(c.rank), col, border)
+  draw_face(x, y, card_sprite(c), tostr(c.rank), col, border)
 end
 
 function draw_back(x, y, w, h)
@@ -888,7 +872,7 @@ end
 function draw_mini(c, x, y)
   rectfill(x, y, x+11, y+15, 2)
   rect(x, y, x+11, y+15, 8)
-  print(rank_glyph(c.rank), x+2, y+4, 8)
+  print(tostr(c.rank), x+2, y+4, 8)
 end
 
 function slain_x(i)
@@ -1009,7 +993,6 @@ function play_draw()
   draw_deck(#g.dungeon, 104, 1)
   draw_slots()
 
-  local cy=20
   for i=1,4 do
     local x=card_x(i)
     local c=g.room[i]
@@ -1023,7 +1006,7 @@ function play_draw()
         border=dbg_focus=="cards" and 10 or 5
         raised=true
       end
-      draw_card(c, x, cy, border, raised)
+      draw_card(c, x, 20, border, raised)
     end
   end
 
@@ -1034,25 +1017,9 @@ function play_draw()
   draw_act_labels()
   draw_anims()
 
-  local mx, my=stat(32), stat(33)
-  local sx, sy, sw, sh=skip_box()
-  local skip_on=can_act_avoid()
-  local skip_key=dbg_focus=="buttons" and dbg_btn==0
-  if not skip_on then
-    pal_grey()
-  end
-  spr(18, sx, sy)
-  pal()
-  if skip_key or (skip_on and in_box(mx, my, sx, sy, sw, sh)) then
-    rline(sx-1, sy-1, sw+2, sh+2, 10)
-  end
-
-  local qx, qy, qw, qh=quit_box()
-  local quit_key=dbg_focus=="buttons" and dbg_btn==1
-  spr(19, qx, qy)
-  if quit_key or in_box(mx, my, qx, qy, qw, qh) then
-    rline(qx-1, qy-1, qw+2, qh+2, 10)
-  end
+  local on_buttons=dbg_focus=="buttons"
+  draw_hud_button(skip_box, 18, can_act_avoid(), on_buttons and dbg_btn==0)
+  draw_hud_button(quit_box, 19, true, on_buttons and dbg_btn==1)
 end
 
 -- 5x5 bits, low bit on the right. drawn at 2x.
@@ -1152,11 +1119,11 @@ function title_update()
     ver_on=not ver_on
   end
   if tapped(btn_ok) then
-    blip(snd.ok)
+    sfx(snd.ok)
     reset_run()
     go("play")
   elseif tapped(btn_back) then
-    blip(snd.ok)
+    sfx(snd.ok)
     page=1
     go("howto")
   end
@@ -1407,7 +1374,7 @@ howto={
 function turn(d)
   page+=d
   scene_t=0
-  blip(snd.tick)
+  sfx(snd.tick)
 end
 
 function howto_update()
@@ -1416,7 +1383,7 @@ function howto_update()
     if page>1 then
       turn(-1)
     else
-      blip(snd.ok)
+      sfx(snd.ok)
       go("title")
     end
   elseif tapped(0) and page>1 then
@@ -1425,7 +1392,7 @@ function howto_update()
     if page<n then
       turn(1)
     else
-      blip(snd.ok)
+      sfx(snd.ok)
       reset_run()
       go("play")
     end
@@ -1435,7 +1402,7 @@ function howto_update()
   local t=scene_t%demo_len
   local s=howto[page].sfx
   for i=1,#s,2 do
-    if s[i]==t then blip(s[i+1]) end
+    if s[i]==t then sfx(s[i+1]) end
   end
   dbg_latch()
 end
