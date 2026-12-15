@@ -1177,12 +1177,12 @@ function draw_version()
   print(version, 128-#version*4, 122, 6)
 end
 
--- skull and count, centred under the fan. hidden until the first clear.
+-- trophy and count, centred under the fan.
 function draw_cleared()
-  if cleared<=0 then return end
-  local s="cleared "..cleared
+  local s=cleared.." clears"
+  if cleared==1 then s="1 clear" end
   local x=flr((124-#s*4)/2)
-  spr(17, x, 94)
+  spr(20, x, 94)
   print(s, x+10, 96, 6)
 end
 
