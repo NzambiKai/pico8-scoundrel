@@ -441,11 +441,33 @@ local function deck_shape()
   eq(spades, 13, "spades")
 end
 
+local function version_label()
+  scene = "title"
+  ver_on = false
+  dbg_was = {}
+  held = {}
+  eq(version, "v0.1 beta", "version text")
+  held[3] = true
+  title_update()
+  eq(ver_on, true, "down shows the version")
+  dbg_was = {}
+  held[3] = true
+  title_update()
+  eq(ver_on, false, "down hides the version")
+  ver_on = true
+  go("title")
+  eq(ver_on, false, "title starts hidden")
+  scene = "play"
+  held = {}
+  dbg_was = {}
+end
+
 deck_shape()
 weapon_cases()
 equal_does_not_break()
 ace_damage()
 endings()
 avoid_and_input()
+version_label()
 fuzz()
 say("ok")
