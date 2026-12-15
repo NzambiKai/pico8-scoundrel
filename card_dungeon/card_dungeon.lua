@@ -1380,29 +1380,28 @@ function demo_skip(t)
   caption("skip", 64, 63)
 end
 
+-- the dungeon drains to its last card while you hold on.
+-- the empty pile only glows. victory stays a surprise.
 function demo_win(t)
-  if t<70 then
-    local n=44-flr(44*prog(t, 5, 55))
-    if n>0 then
-      draw_deck(n, 58, 30)
-    else
-      print("0", 50, 35, 7)
-      rline(58, 30, 12, 16, slot_col)
-    end
+  demo_hp(t, 0, 7, 7)
+  local n=44-flr(44*prog(t, 5, 65))
+  if n>0 then
+    draw_deck(n, 58, 30)
   else
-    draw_banner("victory", 26, 10)
-    draw_sparks(52)
+    print("0", 50, 35, 7)
+    rline(58, 30, 12, 16, t%20<10 and 10 or slot_col)
   end
+  caption("dungeon", 64, 50)
 end
 
 howto={
-  {tip={"a room has 4 cards. play 3.","the last one stays."}, demo=demo_room, sfx={0, snd.deal, 4, snd.deal, 8, snd.deal, 12, snd.deal, 40, snd.crunch, 55, snd.drink, 70, snd.equip, 95, snd.deal, 99, snd.deal, 103, snd.deal}},
-  {tip={"a \f8monster\f7 hits you","for its full value."}, demo=demo_bare, sfx={40, snd.thud}},
-  {tip={"a weapon blocks","its value in damage."}, demo=demo_weapon, sfx={40, snd.thud, 48, snd.crunch}},
-  {tip={"then it only fights monsters","up to its last kill."}, demo=demo_limit, sfx={35, snd.tick, 95, snd.waste}},
-  {tip={"one \fbpotion\f7 heals per room.","the next one is wasted."}, demo=demo_potion, sfx={40, snd.drink, 90, snd.waste}},
-  {tip={"skip a room to dodge it,","but never two in a row."}, demo=demo_skip, sfx={36, snd.whoosh, 70, snd.deal, 74, snd.deal, 78, snd.deal, 82, snd.deal, 100, snd.waste}},
-  {tip={"empty the dungeon to win.","keep your hp above 0."}, demo=demo_win, sfx={70, snd.win}},
+  {tip={"each room deals 4 cards.","play 3. one stays behind."}, demo=demo_room, sfx={0, snd.deal, 4, snd.deal, 8, snd.deal, 12, snd.deal, 40, snd.crunch, 55, snd.drink, 70, snd.equip, 95, snd.deal, 99, snd.deal, 103, snd.deal}},
+  {tip={"no weapon? a \f8monster\f7 hits","for its full value. ouch!"}, demo=demo_bare, sfx={40, snd.thud}},
+  {tip={"arm up! a weapon blocks","its value from every hit."}, demo=demo_weapon, sfx={40, snd.thud, 48, snd.crunch}},
+  {tip={"each kill dulls your blade.","it can't beat anything tougher."}, demo=demo_limit, sfx={35, snd.tick, 95, snd.waste}},
+  {tip={"one \fbpotion\f7 a room heals you.","the rest just spill away."}, demo=demo_potion, sfx={40, snd.drink, 90, snd.waste}},
+  {tip={"too scary? skip the room,","just never two in a row."}, demo=demo_skip, sfx={36, snd.whoosh, 70, snd.deal, 74, snd.deal, 78, snd.deal, 82, snd.deal, 100, snd.waste}},
+  {tip={"clear the whole dungeon","and make it out alive."}, demo=demo_win, sfx={5, snd.deal, 25, snd.deal, 45, snd.deal, 65, snd.deal}},
 }
 
 function turn(d)
@@ -1453,11 +1452,12 @@ function howto_draw()
   draw_prompts(ok, "back")
 end
 
-function draw_sparks(y)
+-- victory sparks circle under the banner. only a real win shows them.
+function draw_sparks()
   for i=0,5 do
     local a=scene_t/40+i/6
-    pset(64+cos(a)*22, y+sin(a)*10, 10)
-    pset(64+cos(a+0.02)*14, y+sin(a)*6, 7)
+    pset(64+cos(a)*22, 72+sin(a)*10, 10)
+    pset(64+cos(a+0.02)*14, 72+sin(a)*6, 7)
   end
 end
 
@@ -1481,7 +1481,7 @@ function over_draw()
   end
   draw_banner(word, 18, col)
   if won then
-    draw_sparks(72)
+    draw_sparks()
   else
     draw_fan(54, ex_mon, ex_mon, ex_mon, ex_mon)
   end
