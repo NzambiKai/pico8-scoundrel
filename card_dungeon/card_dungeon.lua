@@ -772,6 +772,13 @@ function draw_back(x, y, w, h)
   draw_diamond(x+flr(w/2), y+flr(h/2), 2, 12)
 end
 
+-- the face-down dungeon with its count on the left.
+function draw_deck(n, x, y)
+  local ds=tostr(n)
+  print(ds, x-4-#ds*4, y+5, 7)
+  draw_back(x, y, 12, 16)
+end
+
 function lerp(a, b, t)
   return a+(b-a)*t
 end
@@ -998,9 +1005,7 @@ end
 
 function play_draw()
   draw_hp()
-  local ds=tostr(#g.dungeon)
-  print(ds, 100-#ds*4, 6, 7)
-  draw_back(104, 1, 12, 16)
+  draw_deck(#g.dungeon, 104, 1)
   draw_slots()
 
   local cy=20
@@ -1073,7 +1078,6 @@ ex_mon=make_card(suit_s, 8, 0)
 ex_pot=make_card(suit_h, 6, 0)
 ex_pot2=make_card(suit_h, 4, 0)
 ex_wpn=make_card(suit_d, 10, 0)
-ex_ok=make_card(suit_c, 6, 0)
 ex_no=make_card(suit_s, 9, 0)
 
 function go(name)
@@ -1162,84 +1166,271 @@ function title_draw()
   draw_version()
 end
 
-tip={
-  {"a monster hurts","you by its value."},
-  {"a weapon reduces damage.","then only equal or lower","than its last kill."},
-  {"a bare hand takes","the full value."},
-  {"one potion heals.","the next is wasted."},
-  {"skip a room once.","not two in a row."},
-  {"clear the dungeon to win."},
-}
+-- how-to. a page is one rule: a short tip and a looping demo.
+-- demo(t) draws frame t of its loop. sfx lists {frame, snd} pairs.
+-- \f8 in a tip colours the words after it, as in play.
+demo_len=120
 
-function draw_tip(y)
-  local t=tip[page]
-  for i=1,#t do
-    local s=t[i]
-    print(s, flr((128-#s*4)/2), y+(i-1)*8, 7)
+ex_wpn5=make_card(suit_d, 5, 0)
+ex_m6=make_card(suit_c, 6, 0)
+ex_m10=make_card(suit_s, 10, 0)
+room_a={ex_mon, ex_pot, ex_m6, ex_wpn5}
+room_b={ex_m10, ex_pot2, ex_no, ex_wpn}
+
+function prog(t, a, d)
+  return mid(0, (t-a)/d, 1)
+end
+
+-- print centred. colour codes take no room.
+function cprint(s, y)
+  local w=#s
+  for i=1,#s do
+    if sub(s, i, i)=="\f" then w-=2 end
+  end
+  print(s, 64-w*2, y, 7)
+end
+
+function float(s, x, t, f, col)
+  if t>=f and t<f+20 then print(s, x, 21-(t-f)/3, col) end
+end
+
+-- a small label centred on x.
+function caption(s, x, y, col)
+  print(s, x-#s*2, y, col or 6)
+end
+
+function mark_x(x, y, s)
+  for i=0,1 do
+    line(x+i, y, x+s+i, y+s, 8)
+    line(x+s+i, y, x+i, y+s, 8)
   end
 end
 
+function mark_ok(x, y)
+  line(x, y+3, x+2, y+5, 11)
+  line(x+2, y+5, x+6, y-1, 11)
+end
+
+function move(c, x0, y0, x1, y1, t, f)
+  local p=prog(t, f, 8)
+  draw_card(c, lerp(x0, x1, p), lerp(y0, y1, p))
+end
+
+function deal(c, i, t, f)
+  if t>=f then move(c, 104, 1, card_x(i), 20, t, f) end
+end
+
+-- the play hud bar, easing from a to b from frame f.
+-- pips still to lose glow yellow. pips gained glow green.
+function demo_hp(t, f, a, b)
+  local v=flr(lerp(a, b, prog(t, f, abs(b-a)*2))+0.5)
+  local col=10
+  if b>a then col=11 end
+  for i=0,19 do
+    local x=2+i*4
+    local c=slot_col
+    if i<v then c=8 end
+    if t>=f-14 and i>=min(a, b) and i<v then c=col end
+    rectfill(x, 2, x+2, 7, c)
+  end
+  print("hp "..v.."/20", 2, 9, 7)
+end
+
+-- the monster runs into what you hold and hits for 8 minus wv.
+function demo_fight(t, wv, keep)
+  local dmg=8-wv
+  if t<48 then
+    local x=lerp(92, 36, prog(t, 30, 10))
+    if t>=40 then x+=rnd(3)-1 end
+    draw_card(ex_mon, x, 24)
+  elseif keep then
+    draw_mini(ex_mon, 46, 28)
+  end
+  if t>=40 then
+    cprint("\f88\f7 - "..wv.." = \fa"..dmg, 64)
+    float("-"..dmg, 38, t, 40, 8)
+  end
+  demo_hp(t, 44, 20, 20-dmg)
+end
+
+function demo_bare(t)
+  draw_fist(20, 24, true)
+  caption("no weapon", 30, 55)
+  demo_fight(t, 0)
+end
+
+function demo_weapon(t)
+  draw_card(ex_wpn5, 20, 24, 10)
+  caption("weapon", 30, 55)
+  demo_fight(t, 5, true)
+end
+
+-- the weapon's last kill is 8. a 6 is fine, a 10 is too strong.
+function demo_limit(t)
+  local on=t>=20 and t<80
+  local no=t>=80
+  draw_card(ex_wpn5, 4, 24, on and 10 or nil)
+  draw_mini(ex_mon, 30, 28)
+  if t>=20 and t%16<8 then rline(29, 27, 14, 18, 10) end
+  caption("last", 36, 47)
+  caption("kill", 36, 54)
+  draw_card(ex_m6, 72, 24, on and 9 or nil, on)
+  local x=100
+  if no and t<100 then x+=rnd(3)-1 end
+  draw_card(ex_m10, x, 24, no and 9 or nil, no)
+  if t>=35 and on then mark_ok(79, 58) end
+  if t>=95 then mark_x(106, 57, 6) end
+end
+
+function demo_potion(t)
+  demo_hp(t, 40, 12, 18)
+  if t<40 then
+    local p=prog(t, 30, 10)
+    draw_card(ex_pot, 34, lerp(24, 4, p), t>=20 and 10 or nil, t>=20)
+  end
+  draw_card(ex_pot2, 74, 24, t>=80 and t<90 and 10 or nil, t>=80)
+  if t>=90 then mark_x(77, 32, 13) end
+  float("+6", 38, t, 40, 11)
+  float("+0", 78, t, 90, 6)
+end
+
+-- play 3 cards. slot 3 stays and three new cards join it.
+-- each played card shows its action word, as in play.
+room_used={40, 55, 999, 70}
+room_act={"attack", "drink", "", "equip"}
+room_col={8, 11, 0, 7}
+
+function demo_room(t)
+  local n=44
+  for i=1,4 do
+    local f=(i-1)*4
+    local u=room_used[i]
+    draw_card_slot(card_x(i), 20)
+    if t>=f then n-=1 end
+    if t<u then
+      local b=nil
+      if t>=u-10 then
+        b=10
+        caption(room_act[i], card_x(i)+10, 51, room_col[i])
+      end
+      if i==3 and t>=72 and t<95 and t%10<5 then b=10 end
+      if t>=f+8 then
+        draw_card(room_a[i], card_x(i), 20, b, b)
+      else
+        deal(room_a[i], i, t, f)
+      end
+    elseif i~=3 then
+      local g=95+flr(i/2)*4
+      if t>=g then n-=1 end
+      deal(room_b[i], i, t, g)
+    end
+  end
+  draw_deck(n, 104, 1)
+  if t>=72 then caption("stays", 78, 55, 10) end
+end
+
+function demo_skip(t)
+  local n=40
+  for i=1,4 do
+    local f=36+(i-1)*4
+    local g=70+(i-1)*4
+    draw_card_slot(card_x(i), 20)
+    if t<f+8 then
+      move(room_a[i], card_x(i), 20, 104, 1, t, f)
+    else
+      n+=1
+    end
+    if t>=g then n-=1 end
+    deal(room_b[i], i, t, g)
+  end
+  draw_deck(n, 104, 1)
+  if t>=100 then pal_grey() end
+  spr(18, 60, 52)
+  pal()
+  if t>=24 and t<36 then rline(59, 51, 10, 10, 10) end
+  if t>=100 then mark_x(59, 51, 9) end
+  caption("skip", 64, 63)
+end
+
+function demo_win(t)
+  if t<70 then
+    local n=44-flr(44*prog(t, 5, 55))
+    if n>0 then
+      draw_deck(n, 58, 30)
+    else
+      print("0", 50, 35, 7)
+      rline(58, 30, 12, 16, slot_col)
+    end
+  else
+    draw_banner("victory", 26, 10)
+    draw_sparks(52)
+  end
+end
+
+howto={
+  {tip={"a room has 4 cards. play 3.","the last one stays."}, demo=demo_room, sfx={0, snd.deal, 4, snd.deal, 8, snd.deal, 12, snd.deal, 40, snd.crunch, 55, snd.drink, 70, snd.equip, 95, snd.deal, 99, snd.deal, 103, snd.deal}},
+  {tip={"a \f8monster\f7 hits you","for its full value."}, demo=demo_bare, sfx={40, snd.thud}},
+  {tip={"a weapon blocks","its value in damage."}, demo=demo_weapon, sfx={40, snd.thud, 48, snd.crunch}},
+  {tip={"then it only fights monsters","up to its last kill."}, demo=demo_limit, sfx={35, snd.tick, 95, snd.waste}},
+  {tip={"one \fbpotion\f7 heals per room.","the next one is wasted."}, demo=demo_potion, sfx={40, snd.drink, 90, snd.waste}},
+  {tip={"skip a room to dodge it,","but never two in a row."}, demo=demo_skip, sfx={36, snd.whoosh, 70, snd.deal, 74, snd.deal, 78, snd.deal, 82, snd.deal, 100, snd.waste}},
+  {tip={"empty the dungeon to win.","keep your hp above 0."}, demo=demo_win, sfx={70, snd.win}},
+}
+
+function turn(d)
+  page+=d
+  scene_t=0
+  blip(snd.tick)
+end
+
 function howto_update()
-  local n=#tip
+  local n=#howto
   if tapped(btn_back) then
     if page>1 then
-      page-=1
-      blip(snd.tick)
+      turn(-1)
     else
       blip(snd.ok)
       go("title")
     end
   elseif tapped(0) and page>1 then
-    page-=1
-    blip(snd.tick)
+    turn(-1)
   elseif tapped(btn_ok) then
     if page<n then
-      page+=1
-      blip(snd.tick)
+      turn(1)
     else
       blip(snd.ok)
       reset_run()
       go("play")
     end
   elseif tapped(1) and page<n then
-    page+=1
-    blip(snd.tick)
+    turn(1)
+  end
+  local t=scene_t%demo_len
+  local s=howto[page].sfx
+  for i=1,#s,2 do
+    if s[i]==t then blip(s[i+1]) end
   end
   dbg_latch()
 end
 
 function howto_draw()
-  if page==1 then
-    draw_card(ex_mon, 54, 12)
-    print("-8", 60, 44, 8)
-  elseif page==2 then
-    draw_card(ex_wpn, 8, 14)
-    draw_mini(ex_ok, 34, 22)
-    draw_card(ex_no, 78, 12+(scene_t%14))
-  elseif page==3 then
-    draw_card(ex_mon, 28, 14)
-    draw_fist(80, 14, true)
-  elseif page==4 then
-    draw_card(ex_pot, 28, 14)
-    pal_grey()
-    draw_card(ex_pot2, 80, 14)
-    pal()
-  elseif page==5 then
-    draw_back(58, 14, 12, 16)
-    print("0", 46, 18, 7)
-    spr(18, 36, 40)
-    pal_grey()
-    spr(18, 76, 40)
-    pal()
-  else
-    draw_back(58, 18, 12, 16)
-    print("0", 46, 22, 7)
+  local p=howto[page]
+  p.demo(scene_t%demo_len)
+  for i=1,#p.tip do
+    cprint(p.tip[i], 74+(i-1)*8)
   end
-  draw_tip(64)
-  draw_dots(#tip)
+  draw_dots(#howto)
   local ok="next"
-  if page==#tip then ok="start" end
+  if page==#howto then ok="start" end
   draw_prompts(ok, "back")
+end
+
+function draw_sparks(y)
+  for i=0,5 do
+    local a=scene_t/40+i/6
+    pset(64+cos(a)*22, y+sin(a)*10, 10)
+    pset(64+cos(a+0.02)*14, y+sin(a)*6, 7)
+  end
 end
 
 function over_update()
@@ -1262,11 +1453,7 @@ function over_draw()
   end
   draw_banner(word, 18, col)
   if won then
-    for i=0,5 do
-      local a=scene_t/40+i/6
-      pset(64+cos(a)*22, 72+sin(a)*10, 10)
-      pset(64+cos(a+0.02)*14, 72+sin(a)*6, 7)
-    end
+    draw_sparks(72)
   else
     draw_fan(54, ex_mon, ex_mon, ex_mon, ex_mon)
   end
@@ -1298,4 +1485,3 @@ function _draw()
     play_draw()
   end
 end
-
