@@ -545,13 +545,13 @@ function end_or_forfeit()
   if g.phase=="win" or g.phase=="dead" then
     anims={}
     anim_t=0
-    go("over")
+    show_over()
     return
   end
   dbg_aim=nil
   act_forfeit()
   anim_from(g.last)
-  if #anims==0 then go("over") end
+  if #anims==0 then show_over() end
 end
 
 function skip_box()
@@ -575,6 +575,7 @@ end
 
 function _init()
   poke(0x5f2d, 1)
+  load_cleared()
   dbg_mdown=false
   go("title")
   dbg_was={}
@@ -594,7 +595,7 @@ function play_update()
     return
   end
   if g.phase=="win" or g.phase=="dead" then
-    go("over")
+    show_over()
     dbg_latch()
     return
   end
@@ -1080,6 +1081,23 @@ ex_pot2=make_card(suit_h, 4, 0)
 ex_wpn=make_card(suit_d, 10, 0)
 ex_no=make_card(suit_s, 9, 0)
 
+-- saved record of dungeons cleared. slot 0 holds the count.
+cleared=0
+
+function load_cleared()
+  cartdata("nzambikai_scoundrel_clears")
+  cleared=max(0, flr(dget(0)))
+end
+
+-- entering the end screen after a win counts one clear.
+function show_over()
+  if g.phase=="win" then
+    cleared+=1
+    dset(0, cleared)
+  end
+  go("over")
+end
+
 function go(name)
   scene=name
   scene_t=0
@@ -1159,9 +1177,19 @@ function draw_version()
   print(version, 128-#version*4, 122, 6)
 end
 
+-- trophy and count, centred under the fan.
+function draw_cleared()
+  local s=cleared.." clears"
+  if cleared==1 then s="1 clear" end
+  local x=flr((116-#s*4)/2)
+  spr(20, x, 94)
+  print(s, x+13, 96, 6)
+end
+
 function title_draw()
   draw_banner("scoundrel", 18, 7)
   draw_fan(54, ex_mon, ex_pot, ex_wpn, ex_no)
+  draw_cleared()
   draw_prompts("start", "how to")
   draw_version()
 end
