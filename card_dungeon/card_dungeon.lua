@@ -1181,9 +1181,9 @@ end
 function draw_cleared()
   local s=cleared.." clears"
   if cleared==1 then s="1 clear" end
-  local x=flr((124-#s*4)/2)
+  local x=flr((116-#s*4)/2)
   spr(20, x, 94)
-  print(s, x+10, 96, 6)
+  print(s, x+13, 96, 6)
 end
 
 function title_draw()
