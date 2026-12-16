@@ -8,3 +8,5 @@ pico8_dyn
 pico8_dyn.exe
 pico-8/
 *.zip
+# The offline copy of the web player. Not the PICO-8 binary.
+!web/scoundrel-web.zip

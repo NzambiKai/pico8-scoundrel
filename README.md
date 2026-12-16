@@ -2,7 +2,7 @@
 
 A PICO-8 version of Scoundrel, the solo dungeon-crawler card game. You clear a dungeon of playing cards: drink potions, equip weapons, and fight monsters until you escape or die.
 
-Play it in a browser at <https://nzambikai.github.io/pico8-scoundrel/>. The page is the PICO-8 web export. Click the cart to start. On a phone, the export's touch controls are the same buttons listed below.
+Play it in a browser at <https://nzambikai.github.io/pico8-scoundrel/>. The page embeds the game and offers the cart and a zip of the web build, both free. Click the cart to start. On a phone, the player's touch controls are the same buttons listed below. The same player also stands on its own at <https://nzambikai.github.io/pico8-scoundrel/play/>.
 
 ## Rules
 
@@ -32,14 +32,24 @@ The cart opens on a title. How to play is seven short animated pages, one rule e
 
 Keep `card_dungeon.p8` and the `card_dungeon` folder side by side. The cart is the sprites and sound effects plus `#include card_dungeon/card_dungeon.lua`, so the folder has to stay next to the cart. Load `card_dungeon.p8` and run it.
 
-`web/` is a build output: the HTML export from PICO-8 (`index.html`, `index.js`, and `card_dungeon.p8.png`). After a code change, re-export that folder from PICO-8. Do not edit it by hand.
+`web/index.html` is the landing page. `web/play/` is the PICO-8 web export (`index.html`, `index.js`, and `card_dungeon.p8.png`). After a code change, re-export from `web/play/`:
+
+```
+pico8 card_dungeon.p8.png -export index.html
+```
+
+Then refresh `web/scoundrel-web.zip` from those three files. Do not edit the export by hand, and do not replace the landing page with it.
 
 ## Layout
 
 ```
 card_dungeon.p8                 cart: sprites and the include
 card_dungeon/card_dungeon.lua   game code
-web/                            PICO-8 web export
+web/index.html                  landing page
+web/og.png                      link preview image
+web/shots/                      title and room screenshots
+web/play/                       PICO-8 web export
+web/scoundrel-web.zip           offline copy of the export
 ```
 
 Another game can use the same shape: `<game>.p8`, `<game>/<game>.lua`, and `web/`.
