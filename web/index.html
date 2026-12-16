@@ -192,6 +192,16 @@ figcaption {
 
 .note { color: var(--white); }
 
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.suit { font-size: 0.95em; }
+.suit.mon { color: var(--red); }
+.suit.wpn { color: var(--orange); }
+.suit.pot { color: var(--green); }
+
 .rules {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -274,7 +284,7 @@ footer p { margin: 0; }
       <div class="stage">
         <iframe src="play/index.html" title="Scoundrel, the PICO-8 game, playable in the browser" allow="fullscreen; autoplay"></iframe>
       </div>
-      <p class="hint">Click the cart to start. On a phone, the touch buttons are the same keys.</p>
+      <p class="hint">Click the game to start. On a phone, use the on-screen buttons.</p>
     </section>
 
     <section aria-labelledby="look-title">
@@ -297,20 +307,21 @@ footer p { margin: 0; }
         <a class="btn" href="play/card_dungeon.p8.png" download="card_dungeon.p8.png">Download the cart</a>
         <a class="btn ghost" href="scoundrel-web.zip" download="scoundrel-web.zip">Download the web build</a>
       </div>
-      <p class="note">The cart runs in PICO-8 or splore. The zip is this same web build for offline play: unzip it and open <span lang="en">index.html</span>. PICO-8 is made by <a href="https://www.lexaloffle.com/pico-8.php">Lexaloffle</a>.</p>
+      <p class="note">The cart runs in PICO-8, either opened directly or from splore. The web build is a zip you can unzip and open <code>index.html</code> to play offline. PICO-8 is made by <a href="https://www.lexaloffle.com/pico-8.php">Lexaloffle</a>.</p>
     </section>
 
     <section aria-labelledby="rules-title">
       <h2 id="rules-title">How it plays</h2>
       <ul class="rules">
-        <li>44 cards. No red face cards and no red aces.</li>
-        <li>J, Q, K and A count as 11, 12, 13 and 14.</li>
-        <li>Rooms of 4. Play 3, and leave 1 behind.</li>
-        <li>Skip a room, but never two in a row.</li>
-        <li>A monster hits you for its value.</li>
-        <li>A weapon blocks its value, then only fights monsters ranked at or below its last kill.</li>
-        <li>One potion heals per room. Health starts at 20 and never goes higher.</li>
-        <li>Clear the dungeon to win.</li>
+        <li>The deck is the dungeon: 44 cards, with the red face cards and red aces taken out.</li>
+        <li><span class="suit mon" aria-hidden="true">♠</span> Spades and <span class="suit mon" aria-hidden="true">♣</span> clubs are monsters, <span class="suit wpn" aria-hidden="true">♦</span> diamonds are weapons, and <span class="suit pot" aria-hidden="true">♥</span> hearts are potions.</li>
+        <li>Number cards count as their number, and J, Q, K and A count as 11, 12, 13 and 14.</li>
+        <li>Each room deals 4 cards. Play 3, and the last one stays for the next room.</li>
+        <li>Too scary? Skip the room and its cards go to the bottom of the deck, but you can't skip two in a row.</li>
+        <li>A monster hits you for its full value unless you fight it with a weapon.</li>
+        <li>A weapon takes its value off every hit. After a kill, it can only fight monsters of that value or lower. Picking up a new weapon replaces the old one.</li>
+        <li>One potion per room heals you, up to 20 health. Any others in that room are wasted.</li>
+        <li>Hit 0 health and you're out. Clear the whole dungeon to win.</li>
       </ul>
     </section>
 
@@ -324,12 +335,12 @@ footer p { margin: 0; }
         <li><kbd>X</kbd> <span>confirm</span></li>
         <li><kbd>Z</kbd> <span>back</span></li>
       </ul>
-      <p class="note">Arrows move. Down, while you are choosing a card, reaches skip and give up.</p>
+      <p class="note">Use the arrows to move. While picking a card, press down to reach Skip and Give up.</p>
     </section>
 
     <section aria-labelledby="credits-title">
       <h2 id="credits-title">Credits</h2>
-      <p>Scoundrel was designed by Zach Gage and Kurt Bieg in 2011. <a href="https://stfj.net/art/2011/Scoundrel.pdf">Read the original rules</a>.</p>
+      <p>Scoundrel is a solo card game designed by Zach Gage and Kurt Bieg in 2011. Thanks for such a great little game. <a href="https://stfj.net/art/2011/Scoundrel.pdf">Read the original rules</a>.</p>
       <p>This PICO-8 version is by NzambiKai. It is a free fan adaptation, and it is not affiliated with or endorsed by Zach Gage or Kurt Bieg.</p>
     </section>
   </main>
